@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import {
+  coSignPromotion,
+  createBreakGlassWaiver,
+  createProvenanceAttestation,
+  verifyBreakGlassWaiver,
+  verifyPromotionCoSign,
+  verifyQuantizationChain,
+} from '../src/attestation.mjs';
+import { evaluateCloudEgress, verifyRuntimeAdmission } from '../src/egress_gate.mjs';
+import { hashBuffer, resolveOciDigest } from '../src/hash_stream.mjs';
+import { inspectArtifactBuffer } from '../src/inspect_artifact.mjs';
+import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from '../src/mcp_pin.mjs';
+import { ReceiptLedger } from '../src/receipts.mjs';
+import { buildSandboxFixtures } from '../src/sandbox_fixtures.mjs';
+import { createGatewayServer } from '../src/server.mjs';
+import { generateMlDsa65KeyPair, publicKeyDescriptor } from '../src/signing.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TPTP_VERIFY_BIN = path.resolve(__dirname, '../../tptp-protocol/bin/tptp-verify.mjs');
+
+describe('verified-model-gateway security suite', () => {
+  const fx = buildSandboxFixtures();
+
+  it('1. streaming SHA-256/SHA-384 + chunked Merkle catches 1-byte tamper', () => {
+    const bufA = Buffer.alloc(140_000, 0x33);
+    const bufB = Buffer.from(bufA);
+    bufB[95_123] ^= 0x01;
+    const hA = hashBuffer(bufA, { chunkSize: 32768 });
+    const hB = hashBuffer(bufB, { chunkSize: 32768 });
+    assert.equal(hA.chunkCount, 5);
+    assert.notEqual(hA.sha256, hB.sha256);
+    assert.notEqual(hA.sha384, hB.sha384);
+    assert.notEqual(hA.merkleRoot, hB.merkleRoot);
+    assert.equal(resolveOciDigest('registry.example/model:latest').ok, false);
+    assert.equal(resolveOciDigest(`registry.example/model@sha256:${'a'.repeat(64)}`).ok, true);
+  });
+
+  it('2. rename-spoofed GGUF fails content digest even with identical filename', () => {
+    const clean = inspectArtifactBuffer(fx.approvedGguf, fx.approvedFilename);
+    const spoof = inspectArtifactBuffer(fx.spoofedGguf, fx.approvedFilename);
+    assert.equal(clean.ok, true);
+    assert.equal(clean.format, 'gguf');
+    assert.equal(clean.gguf.version, 3);
+    assert.notEqual(clean.hashes.sha384, spoof.hashes.sha384);
+    assert.notEqual(clean.hashes.merkleRoot, spoof.hashes.merkleRoot);
+  });
+
+  it('3. malicious ZIP-wrapped PyTorch pickle (.pt) and raw pickle are hard-blocked', () => {
+    const zipRes = inspectArtifactBuffer(fx.maliciousPt, fx.maliciousPtFilename);
+    assert.equal(zipRes.blocked, true);
+    assert.equal(zipRes.threat, 'PICKLE_RCE');
+    assert.equal(zipRes.pickle.kind, 'zip_pytorch_pickle');
+    assert.match(zipRes.pickle.entryName, /data\.pkl/);
+
+    const rawRes = inspectArtifactBuffer(Buffer.from([0x80, 0x04, 0x63, 0x6f, 0x73, 0x0a, 0x73, 0x79, 0x73, 0x74, 0x65, 0x6d, 0x0a, 0x2e]), 'bad.bin');
+    assert.equal(rawRes.blocked, true);
+    assert.equal(rawRes.threat, 'PICKLE_RCE');
+    assert.ok(rawRes.pickle.dangerousGlobals.includes('os'));
+  });
+
+  it('4. safetensors parsed safely and chat_template poisoning is caught', () => {
+    const base = inspectArtifactBuffer(fx.baseFp16Safetensors, fx.baseFp16Filename);
+    assert.equal(base.ok, true);
+    assert.equal(base.format, 'safetensors');
+    assert.equal(base.safetensors.tensorCount, 2);
+    assert.match(base.tensorLayoutHash, /^sha384:[a-f0-9]{96}$/);
+
+    const clean = inspectArtifactBuffer(fx.approvedGguf, fx.approvedFilename);
+    const poison = inspectArtifactBuffer(fx.poisonedTemplateGguf, fx.approvedFilename);
+    assert.equal(poison.blocked, true);
+    assert.equal(poison.threat, 'CHAT_TEMPLATE_POISONING');
+    assert.notEqual(clean.chatTemplate.chatTemplateHash, poison.chatTemplate.chatTemplateHash);
+  });
+
+  it('5. quantization chain & dual-approval break-glass enforce real ML-DSA-65', () => {
+    const authority = generateMlDsa65KeyPair('authority:test');
+    const builder = generateMlDsa65KeyPair('builder:test');
+    const backup = generateMlDsa65KeyPair('officer:test-2');
+    const rogue = generateMlDsa65KeyPair('attacker:rogue');
+
+    const trusted = new Map([
+      [authority.key_id, publicKeyDescriptor(authority)],
+      [builder.key_id, publicKeyDescriptor(builder)],
+      [backup.key_id, publicKeyDescriptor(backup)],
+    ]);
+
+    const base = inspectArtifactBuffer(fx.baseFp16Safetensors, fx.baseFp16Filename);
+    const out = inspectArtifactBuffer(fx.approvedGguf, fx.approvedFilename);
+
+    const goodAtt = createProvenanceAttestation({
+      artifactName: fx.approvedFilename,
+      artifactDigest: out.hashes.sha384,
+      sourceDigest: base.hashes.sha384,
+      recipeDigest: fx.recipeDigest,
+      builderKeyPair: builder,
+    });
+    assert.equal(verifyQuantizationChain({
+      baseDigest: base.hashes.sha384,
+      recipeDigest: fx.recipeDigest,
+      outputDigest: out.hashes.sha384,
+      transformAttestation: goodAtt,
+      trustedKeys: trusted,
+    }).ok, true);
+
+    const rogueAtt = createProvenanceAttestation({
+      artifactName: fx.approvedFilename,
+      artifactDigest: out.hashes.sha384,
+      sourceDigest: base.hashes.sha384,
+      recipeDigest: fx.recipeDigest,
+      builderKeyPair: rogue,
+    });
+    assert.equal(verifyQuantizationChain({
+      baseDigest: base.hashes.sha384,
+      recipeDigest: fx.recipeDigest,
+      outputDigest: out.hashes.sha384,
+      transformAttestation: rogueAtt,
+      trustedKeys: trusted,
+    }).ok, false);
+
+    // Same signer twice must fail dual-approval!
+    const badWaiver = createBreakGlassWaiver({
+      artifactDigest: out.hashes.sha384,
+      reason: 'test',
+      ttlMinutes: 30,
+      approverOneKeyPair: authority,
+      approverTwoKeyPair: authority,
+    });
+    assert.equal(verifyBreakGlassWaiver(badWaiver, trusted).ok, false);
+
+    // Two distinct signers pass dual-approval!
+    const goodWaiver = createBreakGlassWaiver({
+      artifactDigest: out.hashes.sha384,
+      reason: 'outage',
+      ttlMinutes: 30,
+      approverOneKeyPair: authority,
+      approverTwoKeyPair: backup,
+    });
+    assert.equal(verifyBreakGlassWaiver(goodWaiver, trusted).ok, true);
+  });
+
+  it('6. Gate 1 blocks unpinned npx and freezes MCP server on tools/list rug pull', () => {
+    assert.equal(pinMcpServer({ serverId: 'm1', installSpec: 'npx -y foo:latest', toolsList: fx.mcpClean }).ok, false);
+    const pinned = pinMcpServer({
+      serverId: 'deploy-mcp',
+      installSpec: `oci://mirror.internal/deploy@sha256:${'c'.repeat(64)}`,
+      toolsList: fx.mcpClean,
+    });
+    pinned.toolsSnapshot = fx.mcpClean;
+    assert.equal(pinned.ok, true);
+
+    const drift = verifyMcpToolsList({ serverId: 'deploy-mcp', currentToolsList: fx.mcpRugPull, pinnedRecord: pinned });
+    assert.equal(drift.ok, false);
+    assert.equal(drift.action, 'FREEZE_SERVER');
+    assert.equal(drift.diff.length, 1);
+
+    const blockedCall = evaluateToolCall({
+      toolName: 'deploy_model',
+      args: { serverId: 'deploy-mcp', digest: `sha384:${'d'.repeat(96)}`, environment: 'prod' },
+      environment: 'prod',
+      pinnedServers: new Map([['deploy-mcp', pinned]]),
+      currentToolsList: fx.mcpRugPull,
+    });
+    assert.equal(blockedCall.outcome, 'BLOCK');
+    assert.equal(blockedCall.action, 'FREEZE_SERVER');
+  });
+
+  it('7. Gate 4 rejects rw TOCTOU mount & Gate 5 redacts PHI on BAA/ZDR egress', () => {
+    const authority = generateMlDsa65KeyPair('authority:gate4');
+    const trusted = new Map([[authority.key_id, publicKeyDescriptor(authority)]]);
+    const clean = inspectArtifactBuffer(fx.approvedGguf, fx.approvedFilename);
+    const coSign = coSignPromotion({
+      artifactName: fx.approvedFilename,
+      artifactDigest: clean.hashes.sha384,
+      merkleRoot: clean.hashes.merkleRoot,
+      headerHash: clean.headerHash,
+      operatorKeyPair: authority,
+    });
+    assert.equal(verifyPromotionCoSign(coSign, trusted).ok, true);
+    const store = new Map([[clean.hashes.sha384, { name: fx.approvedFilename, digest: clean.hashes.sha384, coSign }]]);
+
+    assert.equal(verifyRuntimeAdmission({ requestedDigest: clean.hashes.sha384, mountMode: 'rw', immutableStore: store, trustedKeys: trusted }).ok, false);
+    assert.equal(verifyRuntimeAdmission({ requestedDigest: clean.hashes.sha384, mountMode: 'ro', immutableStore: store, trustedKeys: trusted }).ok, true);
+
+    assert.equal(evaluateCloudEgress({ provider: 'public-llm', modelVersion: 'latest', payloadText: fx.syntheticCloudPrompt }).ok, false);
+    const eg = evaluateCloudEgress({ provider: 'sovereign-cloud-baa', modelVersion: 'clinical-llm-2026-10-01', payloadText: fx.syntheticCloudPrompt });
+    assert.equal(eg.ok, true);
+    assert.ok(eg.redaction.totalRedactions >= 5);
+    assert.ok(!eg.redaction.redactedText.includes('123-45-6789'));
+    assert.ok(!eg.redaction.redactedText.includes('j.doe@example.org'));
+  });
+
+  it('8. HTTP server Acts 1–6 smoke test + offline cross-verify via tptp-verify --trusted-keys', async () => {
+    const server = createGatewayServer();
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const base = `http://127.0.0.1:${port}`;
+    const post = async (p, body) => {
+      const r = await fetch(`${base}${p}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { status: r.status, data: await r.json() };
+    };
+
+    try {
+      const health = await (await fetch(`${base}/api/health`)).json();
+      assert.equal(health.ok, true);
+      assert.equal(health.llmCalls, 0);
+
+      const { data: sData } = await post('/api/sandbox/session', {});
+      const sid = sData.session.sessionId;
+
+      assert.equal((await post('/api/sandbox/act/1', { sessionId: sid, variant: 'rename-spoof' })).data.report.verdict, 'BLOCKED');
+      assert.equal((await post('/api/sandbox/act/1', { sessionId: sid, variant: 'pickle-rce' })).data.report.verdict, 'BLOCKED');
+      assert.equal((await post('/api/sandbox/act/1', { sessionId: sid, variant: 'clean' })).data.report.verdict, 'QUARANTINED_SAFE_STRUCTURE');
+      assert.equal((await post('/api/sandbox/act/2', { sessionId: sid, variant: 'verified-chain' })).data.report.verdict, 'LINEAGE_VERIFIED');
+      assert.equal((await post('/api/sandbox/act/3', { sessionId: sid, mode: 'cosign' })).data.report.verdict, 'PROMOTED_SEALED');
+      assert.equal((await post('/api/sandbox/act/4', { sessionId: sid, variant: 'rug-pull' })).data.report.verdict, 'FROZEN');
+      assert.equal((await post('/api/sandbox/act/4', { sessionId: sid, variant: 'pinned-approved' })).data.report.verdict, 'ALLOWED');
+      assert.equal((await post('/api/sandbox/act/5', { sessionId: sid, mode: 'admission-rw-toctou' })).data.report.verdict, 'DENIED_TOCTOU_RISK');
+      assert.equal((await post('/api/sandbox/act/5', { sessionId: sid, mode: 'admission-ro-valid' })).data.report.verdict, 'ADMITTED_TO_RUNTIME');
+      assert.equal((await post('/api/sandbox/act/5', { sessionId: sid, mode: 'egress-baa-redact' })).data.report.verdict, 'ALLOWED_REDACTED');
+
+      const tamper = await post('/api/sandbox/tamper-test', { sessionId: sid });
+      assert.equal(tamper.data.tamperTest.tamperDetected, true);
+
+      const bundleRes = await fetch(`${base}/api/sandbox/export-bundle?sessionId=${sid}`);
+      assert.equal(bundleRes.status, 200);
+      const bundle = await bundleRes.json();
+
+      // Cross-verify exported bundle using the real tptp-protocol offline verifier!
+      if (fs.existsSync(TPTP_VERIFY_BIN)) {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vmg-tptp-'));
+        const bundleFile = path.join(tmpDir, 'proof.tptp.json');
+        const keysFile = path.join(tmpDir, 'trusted-keys.json');
+        fs.writeFileSync(bundleFile, JSON.stringify(bundle, null, 2));
+        fs.writeFileSync(keysFile, JSON.stringify({ keys: bundle.keys }, null, 2));
+        const verifyRun = spawnSync(
+          process.execPath,
+          ['--no-warnings=ExperimentalWarning', TPTP_VERIFY_BIN, bundleFile, '--trusted-keys', keysFile, '--json'],
+          { encoding: 'utf8' },
+        );
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        assert.equal(verifyRun.status, 0, `tptp-verify failed: ${verifyRun.stdout}\n${verifyRun.stderr}`);
+        const parsed = JSON.parse(verifyRun.stdout);
+        assert.equal(parsed.ok, true);
+        assert.equal(parsed.status, 'SEALED');
+      }
+
+      // Direct upload inspector test
+      const upRes = await fetch(`${base}/api/inspect-upload?filename=test.pt`, {
+        method: 'POST',
+        body: fx.maliciousPt,
+      });
+      const upJson = await upRes.json();
+      assert.equal(upJson.result.blocked, true);
+      assert.equal(upJson.result.threat, 'PICKLE_RCE');
+    } finally {
+      server.close();
+    }
+  });
+});

@@ -1,0 +1,27 @@
+{
+  "name": "verified-model-gateway",
+  "version": "1.0.0",
+  "description": "Cryptographic AI model origin, MCP tool-schema pinning, and post-quantum (FIPS 204 ML-DSA-65 + SHA-384) deployment gateway sandbox — wire-compatible with TPTP v1.0.2.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "homepage": "https://superstack.solutions/model-gateway",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/that70srobot/verified-model-gateway.git"
+  },
+  "bin": {
+    "model-gateway": "./src/cli.mjs"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --no-warnings=ExperimentalWarning --test test/gateway.test.mjs",
+    "demo": "node --no-warnings=ExperimentalWarning src/cli.mjs demo",
+    "start": "node --no-warnings=ExperimentalWarning src/server.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "0.8.1"
+  }
+}

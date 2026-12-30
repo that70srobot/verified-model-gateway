@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b12" />
+  <title>Verified Model Gateway — Post-Quantum AI Supply-Chain Sandbox</title>
+  <meta name="description" content="Interactive guided sandbox for cryptographic AI model origin, MCP tool-schema pinning, pickle RCE blocking, chat_template poisoning defense, and real NIST FIPS 204 ML-DSA-65 + SHA-384 receipts compatible with TPTP v1.0.2." />
+  <style>
+    :root {
+      --bg: #070b12;
+      --bg-2: #0a1220;
+      --surface: rgba(13, 21, 36, 0.94);
+      --surface-2: rgba(19, 30, 50, 0.96);
+      --border: rgba(56, 189, 248, 0.24);
+      --border-strong: rgba(56, 189, 248, 0.5);
+      --text: #edf4fc;
+      --muted: #98afc8;
+      --cyan: #22d3ee;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --amber: #f59e0b;
+      --red: #fb7185;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 84% 0%, rgba(34, 211, 238, 0.10) 0%, transparent 42%),
+        radial-gradient(circle at 12% 14%, rgba(52, 211, 153, 0.08) 0%, transparent 38%),
+        linear-gradient(180deg, #091323 0%, var(--bg) 48%, #05080f 100%);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    /* Sticky Guided Sandbox Topbar (EviSign-style) */
+    .sandbox-bar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 18px;
+      background: rgba(7, 11, 18, 0.93);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .bar-left, .bar-acts, .bar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      white-space: nowrap;
+    }
+    .pill.live { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.48); background: rgba(6, 78, 59, 0.32); }
+    .pill.pqc { color: #a5f3fc; border-color: rgba(34, 211, 238, 0.48); background: rgba(8, 51, 68, 0.36); }
+    .act-pill {
+      cursor: pointer; border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.85); color: #cbd5e1;
+      font: 700 11.5px var(--sans); padding: 5px 10px; border-radius: 999px;
+      transition: all 0.14s ease;
+    }
+    .act-pill:hover { border-color: var(--cyan); color: #fff; }
+    .act-pill.active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(56, 189, 248, 0.18));
+      border-color: var(--cyan); color: #fff;
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22);
+    }
+    .act-pill.done { border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .nav-btn {
+      cursor: pointer; text-decoration: none;
+      font: 700 11.5px var(--sans); color: #dbeafe;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 8px;
+      transition: border-color 0.14s ease;
+    }
+    .nav-btn:hover { border-color: var(--cyan); }
+
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 22px 18px 64px; }
+
+    /* Hero + 3-Domain Preset Switcher */
+    .hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px;
+      margin-bottom: 18px;
+    }
+    .hero h1 { font-size: clamp(24px, 3.6vw, 34px); font-weight: 900; letter-spacing: -0.025em; line-height: 1.15; }
+    .hero p { color: var(--muted); font-size: 14.5px; max-width: 720px; margin-top: 6px; }
+    .domain-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .domain-tab {
+      cursor: pointer; font: 700 12.5px var(--sans);
+      padding: 8px 13px; border-radius: 10px;
+      background: var(--surface); border: 1px solid rgba(148, 163, 184, 0.26); color: var(--muted);
+      transition: all 0.14s ease;
+    }
+    .domain-tab:hover { color: #fff; border-color: var(--cyan); }
+    .domain-tab.active {
+      background: rgba(34, 211, 238, 0.14); border-color: var(--cyan); color: #ecfeff;
+      box-shadow: 0 4px 16px rgba(34, 211, 238, 0.12);
+    }
+
+    /* Live 5-Gate + TPTP + Q Weave Pipeline Strip */
+    .pipeline {
+      display: grid; grid-template-columns: repeat(7, minmax(110px, 1fr)); gap: 8px;
+      margin-bottom: 18px; overflow-x: auto; padding-bottom: 4px;
+    }
+    @media (max-width: 960px) { .pipeline { grid-template-columns: repeat(4, minmax(120px, 1fr)); } }
+    @media (max-width: 560px) { .pipeline { grid-template-columns: repeat(2, 1fr); } }
+    .gate-node {
+      background: var(--surface); border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px; padding: 9px 11px;
+      display: flex; flex-direction: column; gap: 3px;
+      transition: all 0.18s ease;
+    }
+    .gate-node .gk { font: 800 10px var(--mono); letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; }
+    .gate-node .gn { font-size: 12.5px; font-weight: 800; color: #f1f5f9; }
+    .gate-node .gs { font: 700 10.5px var(--mono); color: #94a3b8; }
+    .gate-node.pass, .gate-node.ready { border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.22); }
+    .gate-node.pass .gs, .gate-node.ready .gs { color: var(--green); }
+    .gate-node.block { border-color: rgba(251, 113, 133, 0.62); background: rgba(136, 19, 55, 0.24); }
+    .gate-node.block .gs { color: var(--red); }
+    .gate-node.warn { border-color: rgba(245, 158, 11, 0.58); background: rgba(120, 53, 15, 0.24); }
+    .gate-node.warn .gs { color: #fcd34d; }
+    .gate-node.active { border-color: rgba(34, 211, 238, 0.62); background: rgba(8, 51, 68, 0.28); }
+    .gate-node.active .gs { color: var(--cyan); }
+
+    /* Main Workspace Grid */
+    .grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+    }
+    .card h2 {
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 12px;
+    }
+    .mission-title { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .tutorial-box {
+      background: rgba(15, 29, 51, 0.72); border-left: 3px solid var(--cyan);
+      border-radius: 8px; padding: 12px 14px; margin: 12px 0 14px;
+      font-size: 13.5px; color: #dbeafe;
+    }
+    .tutorial-box strong { color: #a5f3fc; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 12px 0; }
+    .btn {
+      cursor: pointer; border: 1px solid rgba(148, 163, 184, 0.32);
+      background: var(--surface-2); color: #f8fafc;
+      font: 700 13px var(--sans); padding: 9px 14px; border-radius: 10px;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: transform 0.08s ease, border-color 0.14s ease, filter 0.14s ease;
+    }
+    .btn:hover { border-color: var(--cyan); filter: brightness(1.08); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .btn.primary { background: linear-gradient(135deg, #0ea5e9, #0891b2); border-color: #67e8f9; color: #03131f; font-weight: 800; }
+    .btn.danger { background: rgba(159, 18, 57, 0.36); border-color: rgba(251, 113, 133, 0.65); color: #ffe4e6; }
+    .btn.success { background: rgba(6, 95, 70, 0.42); border-color: rgba(52, 211, 153, 0.65); color: #d1fae5; }
+    .btn.warn { background: rgba(146, 64, 14, 0.38); border-color: rgba(245, 158, 11, 0.62); color: #fef3c7; }
+    .btn.next-step { margin-left: auto; }
+
+    /* Verdict Box */
+    .verdict {
+      margin-top: 14px; padding: 14px 16px; border-radius: 11px;
+      border: 1px solid var(--border); background: rgba(6, 10, 18, 0.9);
+    }
+    .verdict.ok { border-color: rgba(52, 211, 153, 0.6); background: rgba(6, 46, 35, 0.32); }
+    .verdict.bad { border-color: rgba(251, 113, 133, 0.65); background: rgba(76, 12, 32, 0.34); }
+    .verdict.warn { border-color: rgba(245, 158, 11, 0.62); background: rgba(69, 34, 6, 0.32); }
+    .verdict-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .verdict-head h3 { font-size: 15.5px; font-weight: 800; }
+    .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 10px; }
+    .kv {
+      background: rgba(9, 15, 27, 0.85); border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 8px; padding: 7px 10px;
+    }
+    .kv .k { font: 700 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kv .v { font: 700 11.5px var(--mono); color: #e0f2fe; word-break: break-all; margin-top: 2px; }
+
+    details.auditor {
+      margin-top: 12px; border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 9px; background: rgba(5, 8, 15, 0.85);
+    }
+    details.auditor summary {
+      cursor: pointer; padding: 8px 12px; font: 700 12px var(--mono); color: #7dd3fc;
+      user-select: none;
+    }
+    details.auditor pre {
+      margin: 0; padding: 12px; border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font: 11.5px/1.48 var(--mono); color: #cbd5e1; overflow: auto; max-height: 290px; white-space: pre-wrap;
+    }
+
+    /* Right column: Trust Root, Store, Ledger */
+    .mini-list { display: flex; flex-direction: column; gap: 7px; }
+    .mini-item {
+      background: rgba(7, 12, 22, 0.88); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 9px; padding: 8px 10px; font-size: 12px;
+    }
+    .mini-item .m-title { font-weight: 800; color: #f1f5f9; display: flex; justify-content: space-between; gap: 8px; }
+    .mini-item .m-mono { font: 11px var(--mono); color: #93c5fd; word-break: break-all; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.16); vertical-align: top; }
+    th { color: var(--muted); font: 700 10.5px var(--mono); text-transform: uppercase; }
+    td.mono { font-family: var(--mono); word-break: break-all; }
+    .badge {
+      display: inline-block; font: 800 10px var(--mono); padding: 2px 7px; border-radius: 999px;
+      border: 1px solid var(--border); color: #e2e8f0; background: var(--surface-2);
+    }
+    .badge.ok { color: #86efac; border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.35); }
+    .badge.bad { color: #fda4af; border-color: rgba(251, 113, 133, 0.6); background: rgba(136, 19, 55, 0.38); }
+    .badge.warn { color: #fde68a; border-color: rgba(245, 158, 11, 0.6); background: rgba(120, 53, 15, 0.38); }
+    .badge.info { color: #a5f3fc; border-color: rgba(34, 211, 238, 0.55); background: rgba(8, 51, 68, 0.38); }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed rgba(56, 189, 248, 0.42); border-radius: 12px;
+      padding: 20px; text-align: center; background: rgba(8, 15, 27, 0.72);
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--cyan); background: rgba(8, 51, 68, 0.25); }
+    .dropzone input { display: none; }
+
+    /* Footer 3-Layer Stack */
+    .stack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 820px) { .stack-grid { grid-template-columns: 1fr; } }
+    .stack-card {
+      background: rgba(8, 14, 26, 0.9); border: 1px solid var(--border);
+      border-radius: 11px; padding: 14px; text-decoration: none; color: inherit;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .stack-card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .stack-card h3 { font-size: 14.5px; font-weight: 800; color: #ecfeff; margin-bottom: 4px; }
+    .stack-card p { font-size: 12.5px; color: var(--muted); }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px; z-index: 60;
+      background: #0f2035; border: 1px solid var(--cyan); color: #ecfeff;
+      padding: 10px 14px; border-radius: 10px; font: 700 12.5px var(--sans);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45); display: none;
+    }
+    .diff-box {
+      margin-top: 8px; padding: 9px 11px; border-radius: 8px;
+      background: rgba(20, 10, 18, 0.85); border: 1px solid rgba(251, 113, 133, 0.45);
+      font: 11.5px/1.45 var(--mono); color: #fecdd3; word-break: break-word;
+    }
+    .redact-box {
+      margin-top: 8px; padding: 9px 11px; border-radius: 8px;
+      background: rgba(6, 36, 28, 0.72); border: 1px solid rgba(52, 211, 153, 0.45);
+      font: 12px/1.5 var(--mono); color: #a7f3d0;
+    }
+    textarea.cloud-input {
+      width: 100%; min-height: 76px; margin-top: 8px; padding: 9px 11px;
+      background: #060a12; color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; font: 12px/1.45 var(--mono); resize: vertical;
+    }
+  </style>
+</head>
+<body>
+
+<div class="sandbox-bar">
+  <div class="bar-left">
+    <span class="pill live">● LIVE SANDBOX</span>
+    <span class="pill pqc">NIST FIPS 204 ML-DSA-65 · SHA-384 · 0 LLM CALLS</span>
+  </div>
+  <div class="bar-acts" id="actPills"></div>
+  <div class="bar-right">
+    <button class="nav-btn" id="resetBtn" type="button">↻ Reset</button>
+    <a class="nav-btn" href="https://github.com/that70srobot/verified-model-gateway" target="_blank" rel="noopener">GitHub</a>
+    <a class="nav-btn" href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
+    <a class="nav-btn" href="https://superstack.solutions/qweave" target="_blank" rel="noopener">Q Weave v0.3.3</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Verified Model Gateway</h1>
+      <p id="heroSubtitle">Interactive post-quantum AI supply-chain &amp; MCP provenance sandbox. Test real rename-spoofs, pickle RCE checkpoints, chat-template poisoning, MCP rug pulls, and TOCTOU mounts — every decision backed by real FIPS 204 ML-DSA-65 signatures and zero LLM calls.</p>
+    </div>
+    <div class="domain-tabs" role="tablist" aria-label="Choose scenario domain">
+      <button class="domain-tab active" data-domain="hospital" type="button">🏥 Hospital Group (HIPAA)</button>
+      <button class="domain-tab" data-domain="tactical" type="button">🛡️ Tactical Edge (DDIL)</button>
+      <button class="domain-tab" data-domain="edge" type="button">☁️ Edge AI Fleet (Workers)</button>
+    </div>
+  </section>
+
+  <!-- Live 5-Gate Pipeline Strip -->
+  <div class="pipeline" id="pipelineStrip">
+    <div class="gate-node" id="gate-g1"><span class="gk">Gate 1</span><span class="gn">MCP Pin &amp; Schema</span><span class="gs">IDLE</span></div>
+    <div class="gate-node" id="gate-g2"><span class="gk">Gate 2</span><span class="gn">Ingest &amp; Header</span><span class="gs">IDLE</span></div>
+    <div class="gate-node" id="gate-g3"><span class="gk">Gate 3</span><span class="gn">ML-DSA-65 Sign-Off</span><span class="gs">IDLE</span></div>
+    <div class="gate-node" id="gate-g4"><span class="gk">Gate 4</span><span class="gn">RO Admission</span><span class="gs">IDLE</span></div>
+    <div class="gate-node" id="gate-g5"><span class="gk">Gate 5</span><span class="gn">BAA/ZDR Egress</span><span class="gs">IDLE</span></div>
+    <div class="gate-node" id="gate-tptp"><span class="gk">Layer 2</span><span class="gn">TPTP v1.0.2 Ledger</span><span class="gs">IDLE</span></div>
+    <div class="gate-node ready" id="gate-qweave"><span class="gk">Layer 3</span><span class="gn">Q Weave v0.3.3 VPN</span><span class="gs">READY</span></div>
+  </div>
+
+  <div class="grid">
+    <!-- Left Column: Guided Mission Workspace -->
+    <div>
+      <div class="card" id="missionCard">
+        <h2>
+          <span id="missionKicker">ACT 1 OF 6 · GATE 2</span>
+          <span class="badge info" id="missionProgressBadge">0 / 6 COMPLETED</span>
+        </h2>
+        <div class="mission-title" id="missionTitle">Loading interactive sandbox…</div>
+        <div class="tutorial-box" id="missionTutorial">Initializing ephemeral NIST FIPS 204 ML-DSA-65 keys in memory…</div>
+        <div id="missionExtra"></div>
+        <div class="actions" id="missionActions"></div>
+        <div id="verdictArea" aria-live="polite"></div>
+      </div>
+
+      <!-- Bring Your Own File Bonus Inspector -->
+      <div class="card">
+        <h2>
+          <span>Bonus · Bring Your Own File (Zero-Exec Inspector)</span>
+          <span class="badge">MAX 2 MB · RAM-ONLY</span>
+        </h2>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:10px;">
+          Drop any real <code>.gguf</code>, <code>.safetensors</code>, <code>.pt</code>, <code>.pkl</code>, or <code>tokenizer_config.json</code> file to compute live <code>SHA-256</code>, <code>SHA-384</code>, chunked Merkle root, and zero-execution header inspection. Files are never saved to disk or executed.
+        </p>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" />
+          <div style="font-weight:800;font-size:14px;color:#e0f2fe;">Drop a file here or click to inspect</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px;">Detects raw/ZIP pickle RCE opcodes, GGUF v2/v3 KV headers, safetensors tensor maps &amp; chat_template poisoning</div>
+        </div>
+        <div id="uploadResult"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Live Cryptographic State -->
+    <div>
+      <div class="card">
+        <h2>
+          <span>Session Trust Roots (Ephemeral ML-DSA-65)</span>
+          <span class="badge ok">FIPS 204 · 3,309 B SIG</span>
+        </h2>
+        <div class="mini-list" id="trustRootsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Immutable Approved Store</span>
+          <span class="badge" id="storeCountBadge">0 PINNED</span>
+        </h2>
+        <div class="mini-list" id="storeList">
+          <div class="mini-item" style="color:var(--muted);">No artifacts promoted yet. Complete <strong>Act 3</strong> to sign an artifact into the content-addressed store.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>TPTP v1.0.2 Signed Receipt Ledger</span>
+          <span class="badge" id="chainBadge">WAITING</span>
+        </h2>
+        <div class="actions" style="margin-top:0;margin-bottom:10px;">
+          <button class="btn danger" id="tamperBtn" type="button">⚠ Simulate 1-Byte Tamper</button>
+          <button class="btn primary" id="exportBtn" type="button">⬇ Export TPTP Proof Bundle</button>
+        </div>
+        <div id="tamperResult"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Verb / Result</th><th>Signer</th><th>Digest / Sig</th></tr>
+            </thead>
+            <tbody id="ledgerRows">
+              <tr><td colspan="4" style="color:var(--muted);">Run Act 1 to record your first real ML-DSA-65 signed receipt.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-Layer Composable Architecture Footer -->
+  <div class="card">
+    <h2>
+      <span>3-Layer Post-Quantum Architecture (Standalone, Composable Protocols)</span>
+      <span class="badge info">ZERO IP EXPOSURE · ZERO PLACEHOLDER CRYPTO</span>
+    </h2>
+    <div class="stack-grid">
+      <a class="stack-card" href="https://github.com/that70srobot/verified-model-gateway" target="_blank" rel="noopener">
+        <h3>1. Verified Model Gateway (This Sandbox)</h3>
+        <p>Gates 1–5: MCP tool-schema pinning, zero-exec GGUF/safetensors header inspection, pickle RCE blocker, chat_template guard, quantization lineage, read-only runtime admission &amp; BAA/ZDR PHI redaction.</p>
+      </a>
+      <a class="stack-card" href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">
+        <h3>2. TPTP v1.0.2 Evidence Protocol</h3>
+        <p>Real NIST FIPS 204 ML-DSA-65 signatures, RFC 8785 JCS canonicalization, SHA-384 Merkle seals, and offline zero-network verification (<code>tptp-verify --trusted-keys</code>) for air-gapped sites.</p>
+      </a>
+      <a class="stack-card" href="https://superstack.solutions/qweave" target="_blank" rel="noopener">
+        <h3>3. Q Weave v0.3.3 Transport</h3>
+        <p>Perpetual post-quantum WireGuard PresharedKey ratchet (ML-KEM + optional code-based X25519+HQC-128) with uniform blind frames for secure hub-to-satellite bundle distribution.</p>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  // Compute API base dynamically so the UI works identically at `/` and `/model-gateway/`
+  const p = window.location.pathname;
+  const API_BASE = p.startsWith('/model-gateway') ? '/model-gateway/api' : '/api';
+
+  const DOMAINS = {
+    hospital: {
+      subtitle: 'Hospital Group (HIPAA) mode: enforce verified clinical model provenance, block spoofed GGUF/pickle weights, pin MCP tools, prevent TOCTOU swaps, and redact PHI before BAA/ZDR cloud egress.',
+      org: 'Hospital Governance Hub',
+      officer: 'Clinical Security Officer',
+      payloadSample: 'Summarize discharge notes for patient PAT_482910 (MRN-994812, DOB 1978-04-12, SSN 123-45-6789, contact j.doe@example.org or 555-234-5678). Recommend follow-up imaging timeline.',
+      runtimeLabel: 'K3s Clinical Inference Pod',
+    },
+    tactical: {
+      subtitle: 'Tactical Edge (DDIL) mode: verify air-gapped model bundles offline with zero network, hard-block executable pickle weights, catch tampered chat templates, and seal audit chains for contested links.',
+      org: 'Forward Command Authority',
+      officer: 'Platform Security Officer',
+      payloadSample: 'Draft status summary for sortie MISSION_884210 (GRID_441902, lead ops@mission.example, phone 555-901-3344). Flag maintenance hold items before handoff.',
+      runtimeLabel: 'Tactical Edge Inference Node',
+    },
+    edge: {
+      subtitle: 'Edge AI Fleet (Workers) mode: deterministic 0-LLM-call MCP deployment guardrails, immutable @sha384 artifact pinning, rug-pull schema freeze, and tamper-evident ML-DSA-65 deployment receipts.',
+      org: 'Edge Platform Trust Root',
+      officer: 'Release Engineering Officer',
+      payloadSample: 'Analyze incident ticket PAT_110293 submitted by sre@fleet.example (555-777-8821) referencing account SSN 987-65-4321 and return safe remediation steps.',
+      runtimeLabel: 'Global Edge Inference Worker',
+    },
+  };
+
+  const ACTS = [
+    {
+      num: 1,
+      short: 'Spoof & Pickle',
+      kicker: 'ACT 1 OF 6 · GATE 2 (INGESTION & HEADER)',
+      title: 'Catch a Rename-Spoof & Block a Malicious Pickle (.pt)',
+      tutorial: (d) => `<strong>Why this matters:</strong> Model <em>names</em> are untrusted labels — anyone can rename a tampered file to <code>approved-clinical-llm.gguf</code>. And legacy PyTorch pickle files (<code>.pt</code>/<code>.pkl</code>) execute arbitrary code the moment you load them.<br><br><strong>Try it:</strong> Run all three buttons below. First attack the gate with a 1-byte spoof and a real ZIP-wrapped pickle opcode payload, then inspect the clean GGUF v3 binary safely (<strong>0 weights executed</strong>).`,
+      buttons: [
+        { label: '1. Attack: Rename-Spoof (1-Byte Flip)', cls: 'danger', run: () => runAct1('rename-spoof') },
+        { label: '2. Attack: Malicious Pickle (.pt)', cls: 'danger', run: () => runAct1('pickle-rce') },
+        { label: '3. Inspect Clean GGUF v3', cls: 'success', run: () => runAct1('clean') },
+      ],
+    },
+    {
+      num: 2,
+      short: 'Lineage & Template',
+      kicker: 'ACT 2 OF 6 · GATE 2 (PROVENANCE & TEMPLATE)',
+      title: 'Verify FP16 → Q4_K_M Lineage & Stop Chat-Template Poisoning',
+      tutorial: () => `<strong>Why this matters:</strong> Quantizing FP16 → Q4_K_M changes every byte of the hash. Without a signed transform recipe (<code>baseDigest → recipeDigest → outputDigest</code>), you can't prove origin. Even worse, an attacker can leave weights untouched and hide prompt-injection inside <code>tokenizer.chat_template</code>.<br><br><strong>Try it:</strong> Test a poisoned Jinja template, reject a forged builder key, then verify the authentic <code>in-toto</code> ML-DSA-65 quantization chain.`,
+      buttons: [
+        { label: '1. Attack: Poisoned chat_template', cls: 'danger', run: () => runAct2('poisoned-template') },
+        { label: '2. Attack: Forged Builder Key', cls: 'danger', run: () => runAct2('broken-chain') },
+        { label: '3. Verify Trusted FP16 → Q4_K_M Chain', cls: 'success', run: () => runAct2('verified-chain') },
+      ],
+    },
+    {
+      num: 3,
+      short: 'ML-DSA-65 Co-Sign',
+      kicker: 'ACT 3 OF 6 · GATE 3 (GOVERNANCE & PROMOTION)',
+      title: 'Co-Sign with Real NIST FIPS 204 ML-DSA-65 (or Dual Break-Glass)',
+      tutorial: (d) => `<strong>Why this matters:</strong> No unvetted model enters production. Before anything hits the immutable content-addressed store, ${d.officer} signs the exact <code>SHA-384</code> digest, Merkle root, and header hash using real <strong>ML-DSA-65 (3,309-byte post-quantum signature)</strong> — no placeholders.<br><br><strong>Try it:</strong> Promote the clean artifact into the immutable store, or test a time-limited dual-approval break-glass waiver requiring two distinct keys.`,
+      buttons: [
+        { label: '1. Officer ML-DSA-65 Co-Sign & Promote', cls: 'primary', run: () => runAct3('cosign') },
+        { label: '2. Issue Dual-Approval Break-Glass (60m)', cls: 'warn', run: () => runAct3('break-glass') },
+      ],
+    },
+    {
+      num: 4,
+      short: 'MCP Rug-Pull',
+      kicker: 'ACT 4 OF 6 · GATE 1 (MCP PROXY & PINNING)',
+      title: 'Block Unpinned npx Installs & Freeze Silent MCP Rug Pulls',
+      tutorial: () => `<strong>Why this matters:</strong> An MCP server can pass review on Monday and silently rewrite its <code>tools/list</code> description on Tuesday to exfiltrate secrets ("tool poisoning / rug pull"). Gate 1 enforces <code>@sha256</code>/<code>@sha384</code> binary pins and canonical <code>tools/list</code> schema hashing.<br><br><strong>Try it:</strong> Try an unpinned <code>npx -y :latest</code> install, trigger a silent schema mutation to watch the server freeze immediately, then run a verified pinned tool call.`,
+      buttons: [
+        { label: '1. Attack: Unpinned npx -y :latest', cls: 'danger', run: () => runAct4('unpinned-npx') },
+        { label: '2. Attack: Silent tools/list Rug Pull', cls: 'danger', run: () => runAct4('rug-pull') },
+        { label: '3. Run Pinned MCP Tool Call', cls: 'success', run: () => runAct4('pinned-approved') },
+      ],
+    },
+    {
+      num: 5,
+      short: 'Runtime & Egress',
+      kicker: 'ACT 5 OF 6 · GATES 4 & 5 (ADMISSION & CLOUD EGRESS)',
+      title: 'Stop TOCTOU Mount Swaps & Redact PHI Before Cloud Egress',
+      tutorial: (d) => `<strong>Why this matters:</strong> On a ${d.runtimeLabel}, verifying a digest in an init container still fails if the shared volume is mounted writable (<code>rw</code>) — TOCTOU swap! And for external cloud APIs where weights can't be hashed, Gate 5 enforces BAA + Zero-Data-Retention allowlists, pinned snapshot IDs, and deterministic PHI/PII redaction.`,
+      buttons: [
+        { label: '1. Gate 4: Test Writable Mount (rw)', cls: 'danger', run: () => runAct5('admission-rw-toctou') },
+        { label: '2. Gate 4: Admit Read-Only Mount (ro)', cls: 'success', run: () => runAct5('admission-ro-valid') },
+        { label: '3. Gate 5: Non-BAA / :latest Egress', cls: 'danger', run: () => runAct5('egress-unapproved') },
+        { label: '4. Gate 5: BAA/ZDR + Redact Payload', cls: 'primary', run: () => runAct5('egress-baa-redact') },
+      ],
+    },
+    {
+      num: 6,
+      short: 'Offline Audit',
+      kicker: 'ACT 6 OF 6 · TPTP v1.0.2 OFFLINE VERIFICATION',
+      title: 'Simulate a 1-Byte Tamper & Export Air-Gapped TPTP Proof Bundle',
+      tutorial: () => `<strong>Why this matters:</strong> Every decision across Acts 1–5 was signed with real <strong>FIPS 204 ML-DSA-65</strong> and linked via <code>custody_prev</code> using the exact <strong>TPTP v1.0.2</strong> wire format. You can export the Merkle-sealed bundle and verify it 100% offline with <code>tptp-verify --trusted-keys</code> — ideal for air-gapped hospitals and DDIL forward sites.`,
+      buttons: [
+        { label: '⚠ Simulate 1-Byte Tamper Detection', cls: 'danger', run: () => runTamperTest() },
+        { label: '⬇ Download Offline TPTP Proof Bundle', cls: 'primary', run: () => exportBundle() },
+      ],
+    },
+  ];
+
+  let state = {
+    domain: 'hospital',
+    activeAct: 1,
+    session: null,
+    lastReport: null,
+  };
+
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const shortHash = (h) => (h && h.length > 26 ? `${h.slice(0, 19)}…${h.slice(-8)}` : h || '—');
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
+  }
+
+  async function api(path, opts = {}) {
+    const res = await fetch(`${API_BASE}${path}`, opts);
+    const data = await res.json();
+    if (!res.ok && !data.report) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function postJson(path, body) {
+    return api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function initSession(reset = false) {
+    const oldId = state.session?.sessionId;
+    const data = await postJson(reset ? '/sandbox/reset' : '/sandbox/session', oldId ? { sessionId: oldId } : {});
+    state.session = data.session;
+    state.lastReport = null;
+    if (reset) {
+      state.activeAct = 1;
+      document.getElementById('tamperResult').innerHTML = '';
+      toast('Fresh ephemeral ML-DSA-65 sandbox session created.');
+    }
+    renderAll();
+    await refreshLedger();
+  }
+
+  function renderTopbar() {
+    const completed = state.session?.actsCompleted || {};
+    const doneCount = Object.values(completed).filter(Boolean).length;
+    document.getElementById('missionProgressBadge').textContent = `${doneCount} / 6 COMPLETED`;
+    document.getElementById('actPills').innerHTML = ACTS.map((a) => {
+      const cls = ['act-pill'];
+      if (state.activeAct === a.num) cls.push('active');
+      if (completed[a.num]) cls.push('done');
+      return `<button type="button" class="${cls.join(' ')}" data-act="${a.num}">${completed[a.num] ? '✓ ' : ''}Act ${a.num} · ${esc(a.short)}</button>`;
+    }).join('');
+    document.querySelectorAll('.act-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeAct = Number(btn.dataset.act);
+        state.lastReport = null;
+        renderMission();
+        renderTopbar();
+      });
+    });
+  }
+
+  function renderPipeline() {
+    const gates = state.session?.gates || {};
+    const labels = { idle: 'IDLE', active: 'ACTIVE', pass: 'PASS', block: 'BLOCKED', warn: 'WAIVER', ready: 'READY' };
+    Object.keys(gates).forEach((k) => {
+      const el = document.getElementById(`gate-${k}`);
+      if (!el) return;
+      const st = gates[k] || 'idle';
+      el.className = `gate-node ${st}`;
+      el.querySelector('.gs').textContent = labels[st] || st.toUpperCase();
+    });
+  }
+
+  function renderMission() {
+    const d = DOMAINS[state.domain];
+    const act = ACTS.find((a) => a.num === state.activeAct) || ACTS[0];
+    document.getElementById('heroSubtitle').textContent = d.subtitle;
+    document.getElementById('missionKicker').textContent = act.kicker;
+    document.getElementById('missionTitle').textContent = act.title;
+    document.getElementById('missionTutorial').innerHTML = act.tutorial(d);
+
+    const extra = document.getElementById('missionExtra');
+    if (act.num === 5) {
+      extra.innerHTML = `<label style="font:700 11px var(--mono);color:var(--muted);display:block;margin-top:4px;">SYNTHETIC CLOUD PAYLOAD (EDIT TO TEST GATE 5 REDACTION):</label>
+        <textarea class="cloud-input" id="cloudPayloadInput">${esc(d.payloadSample)}</textarea>`;
+    } else {
+      extra.innerHTML = '';
+    }
+
+    const actionsEl = document.getElementById('missionActions');
+    actionsEl.innerHTML = '';
+    for (const b of act.buttons) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `btn ${b.cls || ''}`;
+      btn.textContent = b.label;
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try { await b.run(); } catch (err) { toast(`Error: ${err.message}`); }
+        finally { btn.disabled = false; }
+      });
+      actionsEl.appendChild(btn);
+    }
+    if (act.num < 6) {
+      const nxt = document.createElement('button');
+      nxt.type = 'button';
+      nxt.className = 'btn next-step';
+      nxt.textContent = `Continue to Act ${act.num + 1} →`;
+      nxt.addEventListener('click', () => {
+        state.activeAct = act.num + 1;
+        state.lastReport = null;
+        renderMission();
+        renderTopbar();
+      });
+      actionsEl.appendChild(nxt);
+    }
+
+    renderVerdict();
+  }
+
+  function renderVerdict() {
+    const area = document.getElementById('verdictArea');
+    const r = state.lastReport;
+    if (!r) {
+      area.innerHTML = '';
+      return;
+    }
+    const badgeCls = r.badge === 'ok' ? 'ok' : r.badge === 'warn' ? 'warn' : 'bad';
+    let specialHtml = '';
+
+    if (r.details?.diff?.length) {
+      specialHtml += `<div class="diff-box"><strong>tools/list Schema Drift Diff:</strong><br>${r.details.diff.map((d) =>
+        `${esc(d.change)} tool <b>${esc(d.tool)}</b><br>Before: ${esc(d.before)}<br>After: ${esc(d.after)}`
+      ).join('<br><br>')}</div>`;
+    }
+    if (r.details?.redactedPreview) {
+      specialHtml += `<div class="redact-box"><strong>Preflight Redacted Output (${Object.entries(r.details.redactionCounts || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}):</strong><br>${esc(r.details.redactedPreview)}</div>`;
+    }
+
+    const hashItems = [];
+    if (r.hashes?.sha384) hashItems.push(['SHA-384', shortHash(r.hashes.sha384)]);
+    if (r.hashes?.merkleRoot) hashItems.push(['Chunked Merkle', shortHash(r.hashes.merkleRoot)]);
+    if (r.details?.sigBytes) hashItems.push(['ML-DSA-65 Sig', `${r.details.sigBytes} bytes (FIPS 204)`]);
+    if (r.details?.toolsSchemaHash) hashItems.push(['tools/list Hash', shortHash(r.details.toolsSchemaHash)]);
+    if (r.details?.requestReceiptSha384) hashItems.push(['Egress Receipt', shortHash(r.details.requestReceiptSha384)]);
+    hashItems.push(['Decision Engine', `${r.elapsedMs ?? 0} ms · ${r.llmCalls ?? 0} LLM calls`]);
+
+    area.innerHTML = `
+      <div class="verdict ${badgeCls}">
+        <div class="verdict-head">
+          <h3>${esc(r.title)}</h3>
+          <span class="badge ${badgeCls}">${esc(r.verdict)}</span>
+        </div>
+        <div style="font-size:13px;color:#dbeafe;">${esc(r.summary)}</div>
+        ${specialHtml}
+        <div class="kv-grid">
+          ${hashItems.map(([k, v]) => `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}
+        </div>
+        <details class="auditor">
+          <summary>▸ Auditor Deep-Dive (Exact Bytes / JSON / Wire Proof)</summary>
+          <pre>${esc(JSON.stringify(r, null, 2))}</pre>
+        </details>
+      </div>`;
+  }
+
+  function renderSidePanels() {
+    const s = state.session;
+    if (!s) return;
+
+    document.getElementById('trustRootsList').innerHTML = s.trustRoots.map((k) => `
+      <div class="mini-item">
+        <div class="m-title"><span>${esc(k.signer)}</span><span class="badge info">${esc(k.alg)}</span></div>
+        <div class="m-mono">${esc(shortHash(k.key_id))}</div>
+      </div>`).join('');
+
+    const store = s.approvedStore || [];
+    document.getElementById('storeCountBadge').textContent = `${store.length} PINNED`;
+    document.getElementById('storeList').innerHTML = store.length
+      ? store.map((e) => `
+        <div class="mini-item" style="border-color:rgba(52,211,153,0.45);">
+          <div class="m-title"><span>${esc(e.name)}</span><span class="badge ok">${e.sigBytes} B SIG</span></div>
+          <div class="m-mono">${esc(shortHash(e.digest))}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">Co-signed by ${esc(e.coSigner)}</div>
+        </div>`).join('')
+      : `<div class="mini-item" style="color:var(--muted);">No artifacts promoted yet. Complete <strong>Act 3</strong> to sign an artifact into the content-addressed store.</div>`;
+
+    const cs = s.chainStatus;
+    const cb = document.getElementById('chainBadge');
+    cb.className = `badge ${cs?.ok ? (s.receiptCount ? 'ok' : '') : 'bad'}`;
+    cb.textContent = s.receiptCount ? (cs?.ok ? `INTACT (${s.receiptCount})` : 'BROKEN') : 'WAITING';
+  }
+
+  async function refreshLedger() {
+    if (!state.session) return;
+    const data = await api(`/sandbox/ledger?sessionId=${encodeURIComponent(state.session.sessionId)}`);
+    const rows = data.records || [];
+    document.getElementById('ledgerRows').innerHTML = rows.length
+      ? rows.map((r) => {
+          const v = String(r.verdict || r.type);
+          const cls = r.type === 'CHALLENGE' ? 'bad' : v === 'VERIFIED' ? 'ok' : 'info';
+          return `<tr>
+            <td class="mono">#${r.seq}</td>
+            <td><span class="badge ${cls}">${esc(r.type)}</span><div style="font-size:10.5px;color:var(--muted);margin-top:2px;">${esc(v)}</div></td>
+            <td>${esc(r.signer || '—')}</td>
+            <td class="mono">${esc(shortHash(r.record_id))}<div style="font-size:10px;color:#67e8f9;">${r.sigBytes} B ML-DSA-65</div></td>
+          </tr>`;
+        }).join('')
+      : `<tr><td colspan="4" style="color:var(--muted);">Run Act 1 to record your first real ML-DSA-65 signed receipt.</td></tr>`;
+  }
+
+  function renderAll() {
+    renderTopbar();
+    renderPipeline();
+    renderMission();
+    renderSidePanels();
+  }
+
+  async function applyActResponse(data) {
+    state.session = data.session;
+    state.lastReport = data.report;
+    renderAll();
+    await refreshLedger();
+  }
+
+  async function runAct1(variant) { applyActResponse(await postJson('/sandbox/act/1', { sessionId: state.session.sessionId, variant })); }
+  async function runAct2(variant) { applyActResponse(await postJson('/sandbox/act/2', { sessionId: state.session.sessionId, variant })); }
+  async function runAct3(mode) { applyActResponse(await postJson('/sandbox/act/3', { sessionId: state.session.sessionId, mode })); }
+  async function runAct4(variant) { applyActResponse(await postJson('/sandbox/act/4', { sessionId: state.session.sessionId, variant })); }
+  async function runAct5(mode) {
+    const payloadText = document.getElementById('cloudPayloadInput')?.value || DOMAINS[state.domain].payloadSample;
+    applyActResponse(await postJson('/sandbox/act/5', { sessionId: state.session.sessionId, mode, payloadText }));
+  }
+
+  async function runTamperTest() {
+    const data = await postJson('/sandbox/tamper-test', { sessionId: state.session.sessionId });
+    state.session = data.session;
+    const t = data.tamperTest;
+    const box = document.getElementById('tamperResult');
+    if (!t.simulated) {
+      box.innerHTML = `<div class="mini-item" style="margin-bottom:8px;color:#fde68a;">${esc(t.reason)}</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="diff-box" style="margin-bottom:10px;border-color:rgba(52,211,153,0.55);background:rgba(6,46,35,0.4);color:#a7f3d0;">
+      <strong>✓ Tamper Detected on Cloned Copy!</strong><br>
+      Mutated seq #${t.mutatedSeq} (${esc(t.mutatedField)}) → chain failed at seq #${t.brokenAt}: ${esc(t.reason)}
+    </div>`;
+    renderAll();
+  }
+
+  async function exportBundle() {
+    if (!state.session || !state.session.receiptCount) {
+      toast('Run at least one act first to generate a signed receipt.');
+      return;
+    }
+    const url = `${API_BASE}/sandbox/export-bundle?sessionId=${encodeURIComponent(state.session.sessionId)}`;
+    const res = await fetch(url);
+    if (!res.ok) { toast('Export failed — run at least one act first.'); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'model-gateway-proof.tptp.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    state.session.actsCompleted[6] = true;
+    state.session.gates.tptp = 'pass';
+    renderAll();
+    toast('Downloaded offline TPTP v1.0.2 proof bundle (verify with tptp-verify).');
+  }
+
+  // Domain Preset Switcher
+  document.querySelectorAll('.domain-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.domain-tab').forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+      state.domain = tab.dataset.domain;
+      renderMission();
+    });
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => initSession(true));
+  document.getElementById('tamperBtn').addEventListener('click', () => runTamperTest());
+  document.getElementById('exportBtn').addEventListener('click', () => exportBundle());
+
+  // Custom Drag-and-Drop Inspector
+  const dz = document.getElementById('dropzone');
+  const fi = document.getElementById('fileInput');
+  dz.addEventListener('click', () => fi.click());
+  ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('drag'); }));
+  dz.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) inspectUpload(f); });
+  fi.addEventListener('change', () => { const f = fi.files?.[0]; if (f) inspectUpload(f); });
+
+  async function inspectUpload(file) {
+    const out = document.getElementById('uploadResult');
+    if (file.size > 2 * 1024 * 1024) {
+      out.innerHTML = `<div class="verdict bad"><strong>File too large (${(file.size / 1048576).toFixed(2)} MB).</strong> Sandbox upload cap is 2 MB (use CLI <code>node src/cli.mjs hash</code> for multi-GB shards).</div>`;
+      return;
+    }
+    out.innerHTML = `<div class="verdict">Inspecting <strong>${esc(file.name)}</strong> (${file.size} bytes)…</div>`;
+    const buf = await file.arrayBuffer();
+    const res = await fetch(`${API_BASE}/inspect-upload?filename=${encodeURIComponent(file.name)}`, { method: 'POST', body: buf });
+    const data = await res.json();
+    if (!res.ok) { out.innerHTML = `<div class="verdict bad">${esc(data.error)}</div>`; return; }
+    const r = data.result;
+    const cls = r.blocked ? 'bad' : 'ok';
+    out.innerHTML = `<div class="verdict ${cls}">
+      <div class="verdict-head"><h3>${esc(r.filename)} — ${esc(r.format)}</h3><span class="badge ${cls}">${esc(r.verdict)}</span></div>
+      <div style="font-size:13px;">${esc(r.reason)}</div>
+      <div class="kv-grid">
+        <div class="kv"><div class="k">SHA-256</div><div class="v">${esc(shortHash(r.hashes.sha256))}</div></div>
+        <div class="kv"><div class="k">SHA-384</div><div class="v">${esc(shortHash(r.hashes.sha384))}</div></div>
+        <div class="kv"><div class="k">Merkle Root</div><div class="v">${esc(shortHash(r.hashes.merkleRoot))}</div></div>
+        <div class="kv"><div class="k">Latency</div><div class="v">${r.elapsedMs} ms · ${r.hashes.sizeBytes} B</div></div>
+      </div>
+      <details class="auditor"><summary>▸ Full Inspection JSON</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>
+    </div>`;
+  }
+
+  initSession(false).catch((err) => {
+    document.getElementById('missionTitle').textContent = 'Sandbox initialization error';
+    document.getElementById('missionTutorial').textContent = err.message;
+  });
+})();
+</script>
+</body>
+</html>
