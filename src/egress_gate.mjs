@@ -84,6 +84,14 @@ export const DEFAULT_BAA_REGISTRY = [
       'amazon.titan-embed-text-v2:0',
     ],
   },
+  {
+    provider: 'azure-ai-baa',
+    baaSigned: true,
+    zeroDataRetention: true,
+    approvedSnapshots: [
+      'azure.phi-4-reasoning-v1',
+    ],
+  },
 ];
 
 const REDACTION_RULES = [

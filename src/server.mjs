@@ -21,6 +21,7 @@ import { evaluateCloudEgress, verifyRuntimeAdmission } from './egress_gate.mjs';
 import { sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer } from './inspect_artifact.mjs';
 import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from './mcp_pin.mjs';
+import { createMindMeldOrder, createStripeCheckoutIfConfigured, getMindMeldConfig } from './mindmeld.mjs';
 import { evaluateOllamaTag, getOllamaCatalogView, scanLocalOllamaManifests } from './ollama_catalog.mjs';
 import { ReceiptLedger } from './receipts.mjs';
 import { buildSandboxFixtures } from './sandbox_fixtures.mjs';
@@ -76,6 +77,7 @@ function createSandboxSession() {
     ledger,
     approvedStore: new Map(),
     pullBundles: new Map(),
+    mindmeldOrders: new Map(),
     pinnedServers: new Map(),
     actsCompleted: { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false },
     gates: { g1: 'idle', g2: 'idle', g3: 'idle', g4: 'idle', g5: 'idle', tptp: 'idle', qweave: 'ready' },
@@ -214,7 +216,7 @@ export function createGatewayServer() {
           ok: true,
           brand: 'AI Root Port',
           service: 'verified-model-gateway',
-          version: '1.1.1',
+          version: '1.2.0',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,
@@ -864,6 +866,75 @@ export function createGatewayServer() {
 
         s.actsCompleted[5] = true;
         sendJson(res, 200, { ok: true, report, receiptId: receipt.record_id, session: sessionSnapshot(s) });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/mindmeld/config') {
+        sendJson(res, 200, getMindMeldConfig());
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/mindmeld/order') {
+        const body = await readJson(req);
+        const s = getSession(body.sessionId) || createSandboxSession();
+        const order = createMindMeldOrder({
+          name: body.name,
+          baseModel: body.baseModel,
+          secondaryModel: body.secondaryModel,
+          personaPrompt: body.personaPrompt,
+          contextLength: body.contextLength,
+          temperature: body.temperature,
+          deliveryFormat: body.deliveryFormat,
+          customerEmail: body.customerEmail,
+          authorityKeyPair: s.authority,
+          ledger: s.ledger,
+        });
+        s.mindmeldOrders.set(order.orderId, order);
+        const origin = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host || 'superstack.solutions'}`;
+        const checkout = await createStripeCheckoutIfConfigured({
+          order,
+          successUrl: `${origin}/airport/?mindmeld_paid=${encodeURIComponent(order.orderId)}`,
+          cancelUrl: `${origin}/airport/?mindmeld_cancelled=${encodeURIComponent(order.orderId)}`,
+        });
+        sendJson(res, 201, {
+          ok: true,
+          order: {
+            orderId: order.orderId,
+            priceCents: order.priceCents,
+            priceDisplay: order.priceDisplay,
+            createdAt: order.createdAt,
+            spec: order.spec,
+            modelfileText: order.modelfileText,
+            modelfileSha384: order.modelfileSha384,
+            signatureBytes: order.signatureBytes,
+            merkleRoot: order.tptpBundle.seal.merkle_root,
+            recordId: order.tptpBundle.record.record_id,
+          },
+          checkout,
+          session: sessionSnapshot(s),
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/mindmeld/download') {
+        const s = getSession(url.searchParams.get('sessionId'));
+        const orderId = String(url.searchParams.get('orderId') || '');
+        const kind = String(url.searchParams.get('kind') || 'modelfile');
+        const order = s?.mindmeldOrders?.get(orderId);
+        if (!order) return sendJson(res, 404, { ok: false, error: 'MindMeld order not found in session.' });
+        if (kind === 'tptp') {
+          sendJson(res, 200, order.tptpBundle, {
+            'Content-Disposition': `attachment; filename="${order.spec.name}.mindmeld.tptp.json"`,
+          });
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Content-Disposition': `attachment; filename="Modelfile.${order.spec.name}"`,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(order.modelfileText);
         return;
       }
 

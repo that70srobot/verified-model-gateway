@@ -1,4 +1,4 @@
-# ✈️ AI Root Port — `verified-model-gateway` (`v1.1.1`)
+# ✈️ AI Root Port — `verified-model-gateway` (`v1.2.0`)
 
 **LLM Search, Pre-Flight Checkoff List & TPTP `v1.0.2` Verified Model Pull**
 
@@ -12,7 +12,7 @@ Every decision is **deterministic (`0 LLM calls`)** and backed by **real NIST FI
 
 ## What AI Root Port Does
 
-1. **🔎 Search for LLM:** Search approved & restricted Ollama models (plus live local `OLLAMA_MODELS` manifests), **Amazon AI** (AWS Bedrock Nova/Titan + Hugging Face LFS-pinned `amazon/chronos-2` & `amazon/chronos-bolt-base`), and live Hugging Face Hub repos (`GGUF` / `safetensors` detection).
+1. **🔎 Search for LLM:** Search approved & restricted Ollama models (plus live local `OLLAMA_MODELS` manifests), **Meta AI** (LFS-pinned Llama 3.1/3.2 GGUF, Llama 3.3 70B, Llama 4 Scout), **Microsoft AI** (LFS-pinned Phi-4 / Phi-4-mini + Azure AI Foundry BAA/ZDR), **Amazon AI** (AWS Bedrock Nova/Titan + Hugging Face LFS-pinned `amazon/chronos-2` & `amazon/chronos-bolt-base`), and live Hugging Face Hub repos (`GGUF` / `safetensors` detection).
 2. **✅ Pre-Flight Checkoff List (5 Real Gates):**
    - Vendor & Provenance Policy (`0 LLM calls`)
    - Zero-Exec Binary & Format Safety (hard-blocks `.pt`/`.pkl` pickle RCE & poisoned `chat_template`; accepts optional real local file drop)
@@ -20,6 +20,7 @@ Every decision is **deterministic (`0 LLM calls`)** and backed by **real NIST FI
    - Real **NIST FIPS 204 `ML-DSA-65`** Customs Stamp (`3,309`-byte signature)
    - Merkle-sealed **TPTP `v1.0.2`** Pull Seal (`ANNOUNCE` + `VERIFY_REPORT` + `SEAL`)
 3. **⚡ TPTP Model Pull (`tptp-pull`):** Verifies the signed TPTP bundle offline against trusted keys, re-checks zero-exec pickle/header safety and exact `SHA-384`/`SHA-256` digest match, writes the file atomically, and locks it read-only (`0444`).
+4. **🧠 Custom Order MindMeld Creator (`$9.99`):** Compose a verified custom persona on any approved base LLM (with optional secondary specialist & prompt-injection scanning), minting a reproducible Ollama `Modelfile` + real **FIPS 204 `ML-DSA-65` TPTP `v1.0.2`** Order Seal (Stripe Checkout-ready when `STRIPE_SECRET_KEY` is configured).
 
 ---
 

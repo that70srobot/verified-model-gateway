@@ -231,6 +231,124 @@ export const AMAZON_AI_CATALOG = Object.freeze([
   },
 ]);
 
+export const META_AI_CATALOG = Object.freeze([
+  {
+    tag: 'meta/llama-3.1-8b-instruct',
+    vendor: 'Meta',
+    family: 'llama',
+    source: 'meta-hf',
+    format: 'gguf',
+    size: '4.9 GB',
+    capabilities: ['chat', 'code'],
+    license: 'llama-3.1-community',
+    status: 'approved',
+    digest: 'sha256:b3bdbf23b47d7e6bb791c99b206deb169cd5a96362a9e3399028df2faacdc506',
+    originUri: 'https://huggingface.co/unsloth/Llama-3.1-8B-Instruct-GGUF/resolve/main/Llama-3.1-8B-Instruct-Q4_K_M.gguf',
+    reason: 'Approved Meta Llama 3.1 8B Q4_K_M GGUF; real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'meta/llama-3.2-3b-instruct',
+    vendor: 'Meta',
+    family: 'llama',
+    source: 'meta-hf',
+    format: 'gguf',
+    size: '2.0 GB',
+    capabilities: ['chat', 'edge'],
+    license: 'llama-3.2-community',
+    status: 'approved',
+    digest: 'sha256:6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d',
+    originUri: 'https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf',
+    reason: 'Approved Meta Llama 3.2 3B Q4_K_M GGUF; real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'llama3.3:70b',
+    vendor: 'Meta',
+    family: 'llama',
+    source: 'meta-ollama',
+    format: 'gguf',
+    size: '42.5 GB',
+    capabilities: ['chat', 'code'],
+    license: 'llama-3.3-community',
+    status: 'approved',
+    digest: null,
+    originUri: 'ollama://registry.ollama.ai/library/llama3.3:70b',
+    reason: 'Approved Meta Llama 3.3 70B baseline family (pin local blob digest before production admission).',
+  },
+  {
+    tag: 'meta/llama-4-scout-17b',
+    vendor: 'Meta',
+    family: 'llama',
+    source: 'meta-hf',
+    format: 'safetensors',
+    size: '17B MoE',
+    capabilities: ['chat', 'vision', 'code'],
+    license: 'llama-4-community',
+    status: 'approved',
+    digest: null,
+    originUri: 'https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct',
+    reason: 'Approved Meta Llama 4 Scout MoE baseline family (pin safetensors shard digest before production admission).',
+  },
+]);
+
+export const MICROSOFT_AI_CATALOG = Object.freeze([
+  {
+    tag: 'microsoft/phi-4-mini-instruct-gguf',
+    vendor: 'Microsoft',
+    family: 'microsoft-ai',
+    source: 'microsoft-hf',
+    format: 'gguf',
+    size: '2.5 GB',
+    capabilities: ['chat', 'code', 'reasoning'],
+    license: 'mit',
+    status: 'approved',
+    digest: 'sha256:01999f17c39cc3074afae5e9c539bc82d45f2dd7faa3917c66cbef76fce8c0c2',
+    originUri: 'https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF/resolve/main/microsoft_Phi-4-mini-instruct-Q4_K_M.gguf',
+    reason: 'Approved Microsoft Phi-4-mini Q4_K_M GGUF (MIT); real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'microsoft/Phi-4-mini-instruct',
+    vendor: 'Microsoft',
+    family: 'microsoft-ai',
+    source: 'microsoft-hf',
+    format: 'safetensors',
+    size: '7.7 GB',
+    capabilities: ['chat', 'code'],
+    license: 'mit',
+    status: 'approved',
+    digest: 'sha256:bc703090b63eda16f639fa4de7ac54635c23105ab1da2f6ec4d3403151d38ee6',
+    originUri: 'https://huggingface.co/microsoft/Phi-4-mini-instruct/resolve/main/model-00001-of-00002.safetensors',
+    reason: 'Approved Microsoft Phi-4-mini safetensors (MIT); real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'microsoft/phi-4',
+    vendor: 'Microsoft',
+    family: 'microsoft-ai',
+    source: 'microsoft-hf',
+    format: 'safetensors',
+    size: '14B',
+    capabilities: ['chat', 'code', 'reasoning'],
+    license: 'mit',
+    status: 'approved',
+    digest: 'sha256:cafbe72210c39b19270cbfce27996afc4383c8a487087bcb91a6290d5ceb8f18',
+    originUri: 'https://huggingface.co/microsoft/phi-4/resolve/main/model-00001-of-00006.safetensors',
+    reason: 'Approved Microsoft Phi-4 14B safetensors (MIT); real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'azure.phi-4-reasoning-v1',
+    vendor: 'Microsoft',
+    family: 'microsoft-ai',
+    source: 'microsoft-azure',
+    format: 'azure-api',
+    size: 'Managed API',
+    capabilities: ['chat', 'reasoning'],
+    license: 'azure-ai-baa',
+    status: 'approved',
+    digest: null,
+    originUri: 'azure://foundry/azure.phi-4-reasoning-v1',
+    reason: 'Approved Azure AI Foundry Phi-4 Reasoning snapshot (BAA / Zero-Data-Retention endpoint).',
+  },
+]);
+
 const FAMILY_RULES = [
   { prefix: ['gemma', 'google/gemma'], status: 'approved', vendor: 'Google', family: 'gemma', reason: 'Matches approved Google Gemma baseline family.' },
   { prefix: ['embeddinggemma'], status: 'approved', vendor: 'Google', family: 'embeddinggemma', reason: 'Matches approved EmbeddingGemma baseline family.' },
@@ -240,6 +358,7 @@ const FAMILY_RULES = [
   { prefix: ['nemotron', 'nvidia/nemotron'], status: 'approved', vendor: 'NVIDIA', family: 'nemotron', reason: 'Matches approved NVIDIA Nemotron baseline family.' },
   { prefix: ['command-r', 'cohere/command'], status: 'approved', vendor: 'Cohere', family: 'command-r', reason: 'Matches approved Cohere Command-R baseline family.' },
   { prefix: ['amazon/', 'amazon.nova', 'amazon.titan', 'chronos', 'nova-', 'titan-'], status: 'approved', vendor: 'Amazon (AWS)', family: 'amazon-ai', reason: 'Matches approved Amazon AI / AWS Bedrock baseline family.' },
+  { prefix: ['phi', 'microsoft/', 'azure.', 'orca'], status: 'approved', vendor: 'Microsoft', family: 'microsoft-ai', reason: 'Matches approved Microsoft Phi / Azure AI baseline family.' },
   { prefix: ['qwen', 'qwq', 'alibaba/'], status: 'blocked', vendor: 'Alibaba (Qwen)', family: 'qwen', reason: 'Blocked under operator provenance policy (restricted vendor family).' },
   { prefix: ['deepseek'], status: 'blocked', vendor: 'DeepSeek', family: 'deepseek', reason: 'Blocked under operator provenance policy (restricted vendor family).' },
 ];
@@ -272,7 +391,9 @@ export function evaluateOllamaTag(rawTag, { catalog = APPROVED_OLLAMA_CATALOG, l
 
   const localMatch = localManifests.find((m) => normalizeTag(m.tag) === norm);
   const exact = catalog.find((e) => normalizeTag(e.tag) === norm)
-    || AMAZON_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm);
+    || AMAZON_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm)
+    || META_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm)
+    || MICROSOFT_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm);
   if (exact) {
     const digest = localMatch?.digest || exact.digest || null;
     const isLatestUnpinned = norm.endsWith(':latest') && !digest;

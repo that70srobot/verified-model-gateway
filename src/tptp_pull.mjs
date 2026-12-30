@@ -10,7 +10,7 @@ import path from 'node:path';
 import { coSignPromotion } from './attestation.mjs';
 import { sha256Prefixed, sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer } from './inspect_artifact.mjs';
-import { AMAZON_AI_CATALOG, evaluateOllamaTag, getOllamaCatalogView } from './ollama_catalog.mjs';
+import { AMAZON_AI_CATALOG, META_AI_CATALOG, MICROSOFT_AI_CATALOG, evaluateOllamaTag, getOllamaCatalogView } from './ollama_catalog.mjs';
 import { ReceiptLedger, buildTptpMerkleTree } from './receipts.mjs';
 import { TPTP_PROTO, publicKeyDescriptor, signTptpRecord, verifyTptpRecord } from './signing.mjs';
 
@@ -150,8 +150,57 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
     }
   }
 
+  if (srcFilter === 'all' || srcFilter === 'meta') {
+    for (const m of META_AI_CATALOG) {
+      const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} meta llama`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      if (seenTags.has(m.tag.toLowerCase())) continue;
+      seenTags.add(m.tag.toLowerCase());
+      results.push({
+        id: `meta:${m.tag}`,
+        tag: m.tag,
+        source: m.source,
+        vendor: m.vendor,
+        size: m.size,
+        format: m.format,
+        capabilities: m.capabilities || [],
+        status: m.status,
+        digest: m.digest || null,
+        digestPinned: Boolean(m.digest),
+        originUri: m.originUri,
+        downloads: null,
+        reason: m.reason,
+      });
+    }
+  }
+
+  if (srcFilter === 'all' || srcFilter === 'microsoft') {
+    for (const m of MICROSOFT_AI_CATALOG) {
+      const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} microsoft phi azure`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      if (seenTags.has(m.tag.toLowerCase())) continue;
+      seenTags.add(m.tag.toLowerCase());
+      const pinnedDigest = m.digest || (m.format === 'azure-api' ? sha384Prefixed(`azure-foundry-snapshot:${m.tag}`) : null);
+      results.push({
+        id: `microsoft:${m.tag}`,
+        tag: m.tag,
+        source: m.source,
+        vendor: m.vendor,
+        size: m.size,
+        format: m.format,
+        capabilities: m.capabilities || [],
+        status: m.status,
+        digest: pinnedDigest,
+        digestPinned: Boolean(pinnedDigest),
+        originUri: m.originUri,
+        downloads: null,
+        reason: m.reason,
+      });
+    }
+  }
+
   let hfOnline = false;
-  if (liveHf && srcFilter !== 'ollama' && srcFilter !== 'amazon' && q.length >= 2) {
+  if (liveHf && !['ollama', 'amazon', 'meta', 'microsoft'].includes(srcFilter) && q.length >= 2) {
     const hfItems = await fetchHuggingFaceModels(q, 8);
     if (hfItems.length > 0) hfOnline = true;
     for (const item of hfItems) {
@@ -203,10 +252,11 @@ export function runClearanceChecklist({
     : evaluateOllamaTag(tag);
   const effectiveFormat = uploadedInspection?.format || baseEval.format || modelEntry.format || 'unknown';
   const isBedrockApi = effectiveFormat === 'bedrock-api' || modelEntry.source === 'amazon-bedrock';
+  const isAzureApi = effectiveFormat === 'azure-api' || modelEntry.source === 'microsoft-azure';
   const effectiveDigest = uploadedInspection?.hashes?.sha384
     || baseEval.digest
     || modelEntry.digest
-    || (isBedrockApi ? sha384Prefixed(`aws-bedrock-snapshot:${tag}`) : null);
+    || (isBedrockApi ? sha384Prefixed(`aws-bedrock-snapshot:${tag}`) : isAzureApi ? sha384Prefixed(`azure-foundry-snapshot:${tag}`) : null);
   const legacySha256 = uploadedInspection?.hashes?.sha256
     || (baseEval.digest?.startsWith('sha256:') ? baseEval.digest : null)
     || (modelEntry.digest?.startsWith('sha256:') ? modelEntry.digest : null);
@@ -238,6 +288,10 @@ export function runClearanceChecklist({
     c2Ok = true;
     c2Status = 'PASS';
     c2Detail = 'Managed AWS Bedrock API snapshot (BAA / Zero-Data-Retention) — no local pickle deserialization.';
+  } else if (isAzureApi) {
+    c2Ok = true;
+    c2Status = 'PASS';
+    c2Detail = 'Managed Azure AI Foundry snapshot (BAA / Zero-Data-Retention) — no local pickle deserialization.';
   } else if (effectiveFormat === 'pickle-risk') {
     c2Ok = false;
     c2Status = 'BLOCKED';
@@ -436,9 +490,11 @@ export function runClearanceChecklist({
           verify: `jq '{keys: .keys}' ${pullFile} > trusted-keys.json && tptp-verify ${pullFile} --trusted-keys trusted-keys.json`,
           pull: isBedrockApi
             ? `aws bedrock-runtime converse --model-id ${tag} --region us-east-1`
-            : modelEntry.source === 'amazon-hf'
-              ? `node src/cli.mjs tptp-pull ${pullFile} --source ${originUri} --out ./verified-models --trusted-keys trusted-keys.json`
-              : `node src/cli.mjs tptp-pull ${pullFile} --source ./${targetFile} --out ./verified-models --trusted-keys trusted-keys.json`,
+            : isAzureApi
+              ? `az ml online-endpoint invoke --name ${tag}`
+              : ['amazon-hf', 'meta-hf', 'microsoft-hf'].includes(modelEntry.source)
+                ? `node src/cli.mjs tptp-pull ${pullFile} --source ${originUri} --out ./verified-models --trusted-keys trusted-keys.json`
+                : `node src/cli.mjs tptp-pull ${pullFile} --source ./${targetFile} --out ./verified-models --trusted-keys trusted-keys.json`,
         }
       : null,
   };

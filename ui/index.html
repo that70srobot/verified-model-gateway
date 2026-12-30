@@ -285,10 +285,37 @@
     .footer-bar a:hover { text-decoration: underline; }
 
     .toast {
-      position: fixed; right: 18px; bottom: 18px; z-index: 80;
+      position: fixed; right: 18px; bottom: 18px; z-index: 95;
       background: var(--surface); border: 1px solid var(--slate); color: #000;
       padding: 9px 14px; border-radius: 10px; font: 700 12.5px var(--sans);
       box-shadow: var(--raised-card); display: none;
+    }
+
+    /* MindMeld Creator Modal (EviSign parchment style) */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(15, 29, 46, 0.45); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 600px; max-height: 92vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 20px 22px; box-shadow: 0 22px 48px rgba(12, 26, 44, 0.36);
+    }
+    .mm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } }
+    .mm-field label { display: block; font: 800 10.5px var(--mono); color: var(--muted); text-transform: uppercase; margin: 9px 0 4px; }
+    .mm-field input, .mm-field select, .mm-field textarea {
+      width: 100%; background: #fdfaf5; color: #0f172a; border: 1px solid #c5b6a0;
+      border-radius: 9px; padding: 8px 10px; font: 13px var(--sans);
+      box-shadow: inset 0 1px 3px rgba(18, 34, 54, 0.10);
+    }
+    .mm-field textarea { font: 12px/1.45 var(--mono); min-height: 76px; resize: vertical; }
+    .mm-price {
+      font: 900 13px var(--mono); color: #113b2d;
+      background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%);
+      border: 1px solid #9ec5b2; padding: 3px 10px; border-radius: 999px;
     }
   </style>
 </head>
@@ -301,6 +328,7 @@
     <span class="spec-pill"><span class="dot"></span>FIPS 204 ML-DSA-65 · TPTP v1.0.2 · 0 LLM Calls</span>
   </div>
   <div class="top-actions">
+    <button class="top-btn" id="openMindMeldBtn" type="button" style="background:linear-gradient(180deg,#e7f2fb 0%,#cbe0f1 100%);border-color:#4d789b;color:#0f2942;">🧠 MindMeld ($9.99)</button>
     <button class="top-btn" id="resetBtn" type="button">↻ New Session</button>
     <details class="nav-more" id="moreMenu">
       <summary class="top-btn">Links ▾</summary>
@@ -323,13 +351,15 @@
         <span class="badge info" id="resultCountBadge">LOADING…</span>
       </div>
       <div class="search-row">
-        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama, Amazon AI, or Hugging Face (e.g. gemma4, nova, chronos, granite)…" />
+        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama, Meta, Microsoft, Amazon AI, or Hugging Face…" />
         <button class="btn primary" id="searchBtn" type="button">Search</button>
       </div>
       <div class="filters" id="filterChips">
         <button class="chip active" data-filter="all" type="button">All</button>
         <button class="chip" data-filter="approved" type="button">Approved</button>
         <button class="chip" data-filter="ollama" type="button">Ollama</button>
+        <button class="chip" data-filter="meta" type="button">Meta</button>
+        <button class="chip" data-filter="microsoft" type="button">Microsoft</button>
         <button class="chip" data-filter="amazon" type="button">Amazon AI</button>
         <button class="chip" data-filter="hf" type="button">Hugging Face</button>
         <button class="chip" data-filter="blocked" type="button">Blocked</button>
@@ -397,7 +427,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>v1.1.1</code>)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>v1.2.0</code>)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
     <span>·</span>
@@ -406,6 +436,77 @@
     <a href="https://github.com/that70srobot/verified-model-gateway" target="_blank" rel="noopener">GitHub</a>
   </footer>
 </main>
+
+<!-- Custom Order MindMeld Creator ($9.99) -->
+<div class="modal-backdrop" id="mindMeldModal" role="dialog" aria-modal="true" aria-labelledby="mmTitle">
+  <div class="modal-card">
+    <div class="card-head">
+      <h2 id="mmTitle" style="font-size:18px;">🧠 Custom Order MindMeld Creator</h2>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="mm-price">$9.99</span>
+        <button class="top-btn" id="closeMindMeldBtn" type="button" style="height:28px;padding:0 10px;">✕</button>
+      </div>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px;">
+      Fuse an approved base LLM with your verified system persona &amp; guardrails. Generates a reproducible Ollama <code>Modelfile</code> + real <strong>FIPS 204 ML-DSA-65 TPTP v1.0.2</strong> Order Seal (prompt-injection scanned, 0 LLM calls).
+    </p>
+    <div class="mm-grid">
+      <div class="mm-field">
+        <label for="mmName">MindMeld Name</label>
+        <input id="mmName" placeholder="e.g. my-coder-v1" value="custom-specialist-v1" />
+      </div>
+      <div class="mm-field">
+        <label for="mmFormat">Delivery Format</label>
+        <select id="mmFormat">
+          <option value="ollama-modelfile">Ollama Modelfile + TPTP Seal</option>
+          <option value="gguf-bundle">Read-Only GGUF Bundle + TPTP Seal</option>
+        </select>
+      </div>
+    </div>
+    <div class="mm-grid">
+      <div class="mm-field">
+        <label for="mmBase">Primary Approved Base LLM</label>
+        <select id="mmBase"></select>
+      </div>
+      <div class="mm-field">
+        <label for="mmSecondary">Secondary Specialist (Optional)</label>
+        <select id="mmSecondary"><option value="">— None —</option></select>
+      </div>
+    </div>
+    <div class="mm-field">
+      <label for="mmPrompt">Custom Persona &amp; Guardrails</label>
+      <textarea id="mmPrompt" placeholder="Describe behavior, tone, domain rules, and safety boundaries…">You are a concise, high-signal engineering assistant built via AI Root Port. Always verify assumptions, avoid exposing secrets or raw IPs, and state uncertainty clearly.</textarea>
+    </div>
+    <div class="mm-grid">
+      <div class="mm-field">
+        <label for="mmCtx">Context Window</label>
+        <select id="mmCtx">
+          <option value="8192">8K tokens</option>
+          <option value="32768" selected>32K tokens</option>
+          <option value="65536">64K tokens</option>
+          <option value="131072">128K tokens</option>
+        </select>
+      </div>
+      <div class="mm-field">
+        <label for="mmTemp">Temperature</label>
+        <select id="mmTemp">
+          <option value="0.2">0.2 (Deterministic)</option>
+          <option value="0.3" selected>0.3 (Balanced)</option>
+          <option value="0.5">0.5 (Conversational)</option>
+          <option value="0.7">0.7 (Creative)</option>
+        </select>
+      </div>
+    </div>
+    <div class="mm-field">
+      <label for="mmEmail">Receipt Email (Optional)</label>
+      <input id="mmEmail" type="email" placeholder="you@example.com" />
+    </div>
+    <div style="margin-top:14px;">
+      <button class="btn primary full" id="mmSubmitBtn" type="button">🧠 Create &amp; Seal MindMeld — $9.99</button>
+    </div>
+    <div id="mmResult" style="margin-top:12px;"></div>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status"></div>
 
@@ -478,7 +579,7 @@
 
   async function runSearch() {
     const q = document.getElementById('searchInput').value.trim();
-    const src = (state.filter === 'ollama' || state.filter === 'amazon' || state.filter === 'hf') ? state.filter : 'all';
+    const src = ['ollama', 'meta', 'microsoft', 'amazon', 'hf'].includes(state.filter) ? state.filter : 'all';
     document.getElementById('resultCountBadge').textContent = 'SEARCHING…';
     const data = await api(`/llms/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}`);
     state.models = data.models || [];
@@ -495,6 +596,8 @@
     if (state.filter === 'approved') items = items.filter((m) => m.status === 'approved');
     else if (state.filter === 'blocked') items = items.filter((m) => m.status === 'blocked');
     else if (state.filter === 'ollama') items = items.filter((m) => m.source.startsWith('ollama'));
+    else if (state.filter === 'meta') items = items.filter((m) => m.source.startsWith('meta'));
+    else if (state.filter === 'microsoft') items = items.filter((m) => m.source.startsWith('microsoft'));
     else if (state.filter === 'amazon') items = items.filter((m) => m.source.startsWith('amazon'));
     else if (state.filter === 'hf') items = items.filter((m) => m.source === 'huggingface');
 
@@ -512,11 +615,17 @@
         ? 'Ollama (local)'
         : m.source === 'ollama-catalog'
           ? 'Ollama'
-          : m.source === 'amazon-bedrock'
-            ? 'Amazon Bedrock'
-            : m.source === 'amazon-hf'
-              ? 'Amazon AI (HF)'
-              : 'HF Hub';
+          : m.source.startsWith('meta-')
+            ? 'Meta AI'
+            : m.source === 'microsoft-azure'
+              ? 'Azure AI'
+              : m.source === 'microsoft-hf'
+                ? 'Microsoft AI'
+                : m.source === 'amazon-bedrock'
+                  ? 'Amazon Bedrock'
+                  : m.source === 'amazon-hf'
+                    ? 'Amazon AI (HF)'
+                    : 'HF Hub';
       const dlTxt = m.downloads ? ` · ${m.downloads.toLocaleString()} dl` : '';
       return `<button type="button" class="model-item ${m.status === 'blocked' ? 'blocked-row' : ''} ${sel ? 'selected' : ''}" data-mid="${esc(m.id)}">
         <div class="m-top">
@@ -728,6 +837,83 @@
   document.addEventListener('click', (e) => {
     const m = document.getElementById('moreMenu');
     if (m && m.open && !m.contains(e.target)) m.open = false;
+  });
+
+  // MindMeld Creator ($9.99)
+  let mmLoaded = false;
+  async function loadMindMeldConfig() {
+    if (mmLoaded) return;
+    const cfg = await api('/mindmeld/config');
+    const baseSel = document.getElementById('mmBase');
+    const secSel = document.getElementById('mmSecondary');
+    baseSel.innerHTML = cfg.approvedBases.map((m) =>
+      `<option value="${esc(m.tag)}">${esc(m.tag)} (${esc(m.vendor)} · ${esc(m.size)})</option>`
+    ).join('');
+    secSel.innerHTML = `<option value="">— None —</option>` + cfg.approvedBases.map((m) =>
+      `<option value="${esc(m.tag)}">${esc(m.tag)} (${esc(m.vendor)})</option>`
+    ).join('');
+    mmLoaded = true;
+  }
+
+  document.getElementById('openMindMeldBtn').addEventListener('click', async () => {
+    document.getElementById('mindMeldModal').classList.add('open');
+    try { await loadMindMeldConfig(); } catch (err) { toast(err.message); }
+  });
+  document.getElementById('closeMindMeldBtn').addEventListener('click', () => {
+    document.getElementById('mindMeldModal').classList.remove('open');
+  });
+  document.getElementById('mindMeldModal').addEventListener('click', (e) => {
+    if (e.target.id === 'mindMeldModal') e.currentTarget.classList.remove('open');
+  });
+
+  document.getElementById('mmSubmitBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('mmSubmitBtn');
+    const out = document.getElementById('mmResult');
+    btn.disabled = true;
+    btn.textContent = 'Scanning & signing ML-DSA-65…';
+    try {
+      const data = await postJson('/mindmeld/order', {
+        sessionId: state.sessionId,
+        name: document.getElementById('mmName').value,
+        baseModel: document.getElementById('mmBase').value,
+        secondaryModel: document.getElementById('mmSecondary').value,
+        personaPrompt: document.getElementById('mmPrompt').value,
+        contextLength: Number(document.getElementById('mmCtx').value),
+        temperature: Number(document.getElementById('mmTemp').value),
+        deliveryFormat: document.getElementById('mmFormat').value,
+        customerEmail: document.getElementById('mmEmail').value,
+      });
+      state.sessionId = data.session.sessionId;
+      const o = data.order;
+      const c = data.checkout;
+      const stripeBtn = c.checkoutUrl
+        ? `<a class="btn primary" href="${esc(c.checkoutUrl)}" style="text-decoration:none;">💳 Pay ${esc(o.priceDisplay)} (Stripe)</a>`
+        : '';
+      out.innerHTML = `<div class="pull-well ready">
+        <div style="font-size:13px;color:#113b2d;"><strong>✓ Order ${esc(o.orderId)} Sealed — ${esc(o.priceDisplay)}</strong></div>
+        <div style="font-size:11.5px;color:#1e293b;margin-top:3px;">${esc(c.note)}</div>
+        <div class="kv-grid">
+          <div class="kv"><div class="k">Modelfile SHA-384</div><div class="v">${esc(shortHash(o.modelfileSha384))}</div></div>
+          <div class="kv"><div class="k">ML-DSA-65 Sig</div><div class="v">${o.signatureBytes} bytes</div></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          ${stripeBtn}
+          <a class="btn success" href="${API_BASE}/mindmeld/download?sessionId=${encodeURIComponent(state.sessionId)}&orderId=${encodeURIComponent(o.orderId)}&kind=modelfile" style="text-decoration:none;">⬇ Download Modelfile</a>
+          <a class="btn" href="${API_BASE}/mindmeld/download?sessionId=${encodeURIComponent(state.sessionId)}&orderId=${encodeURIComponent(o.orderId)}&kind=tptp" style="text-decoration:none;">⬇ Download TPTP Seal</a>
+        </div>
+        <details class="drawer" style="margin-top:10px;">
+          <summary>▸ Preview Generated Modelfile</summary>
+          <div class="drawer-body"><pre>${esc(o.modelfileText)}</pre></div>
+        </details>
+      </div>`;
+      await refreshLedger();
+      toast(`MindMeld ${o.orderId} sealed (${o.priceDisplay}).`);
+    } catch (err) {
+      out.innerHTML = `<div class="pull-well blocked" style="font-size:12.5px;color:#5c192a;"><strong>✗ Order blocked:</strong> ${esc(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🧠 Create & Seal MindMeld — $9.99';
+    }
   });
 
   renderCheckoff(null);
