@@ -512,6 +512,93 @@ export const HERMES_AI_CATALOG = Object.freeze([
   },
 ]);
 
+export const OPENAI_AI_CATALOG = Object.freeze([
+  {
+    tag: 'openai/gpt-oss-20b',
+    vendor: 'OpenAI',
+    family: 'openai',
+    source: 'openai-hf',
+    format: 'safetensors',
+    size: '20B',
+    capabilities: ['chat', 'reasoning', 'code'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:16d0f997dcfc4462089d536bffe51b4bcea2f872f5c430be09ef8ed392312427',
+    originUri: 'https://huggingface.co/openai/gpt-oss-20b/resolve/main/model-00000-of-00002.safetensors',
+    reason: 'Approved OpenAI gpt-oss-20b open-weight safetensors (Apache-2.0); real HF LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'openai/gpt-oss-120b',
+    vendor: 'OpenAI',
+    family: 'openai',
+    source: 'openai-hf',
+    format: 'safetensors',
+    size: '120B',
+    capabilities: ['chat', 'reasoning', 'code'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:695218884684c611fe08a74751ee443f971e9bd9bc062edba822da3fe45969b7',
+    originUri: 'https://huggingface.co/openai/gpt-oss-120b/resolve/main/model-00000-of-00014.safetensors',
+    reason: 'Approved OpenAI gpt-oss-120b open-weight safetensors (Apache-2.0); real HF LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'openai/whisper-large-v3',
+    vendor: 'OpenAI',
+    family: 'openai',
+    source: 'openai-hf',
+    format: 'safetensors',
+    size: '1.5B ASR',
+    capabilities: ['audio', 'transcription'],
+    license: 'mit',
+    status: 'approved',
+    digest: 'sha256:08e0005225b3dbaf55dd13ac62926cc7e02c1025d66fa375e6fb305ff79cd4f9',
+    originUri: 'https://huggingface.co/openai/whisper-large-v3/resolve/main/model.fp32-00001-of-00002.safetensors',
+    reason: 'Approved OpenAI Whisper Large v3 safetensors (MIT); real HF LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'openai.gpt-4.1-2025-04-14',
+    vendor: 'OpenAI',
+    family: 'openai',
+    source: 'openai-api',
+    format: 'openai-api',
+    size: 'Managed API',
+    capabilities: ['chat', 'code', 'vision'],
+    license: 'openai-baa-zdr',
+    status: 'approved',
+    digest: null,
+    originUri: 'https://api.openai.com/v1/responses#gpt-4.1-2025-04-14',
+    reason: 'Approved OpenAI GPT-4.1 immutable snapshot (BAA / Zero-Data-Retention API).',
+  },
+  {
+    tag: 'openai.o3-2025-04-16',
+    vendor: 'OpenAI',
+    family: 'openai',
+    source: 'openai-api',
+    format: 'openai-api',
+    size: 'Managed API',
+    capabilities: ['chat', 'reasoning', 'code'],
+    license: 'openai-baa-zdr',
+    status: 'approved',
+    digest: null,
+    originUri: 'https://api.openai.com/v1/responses#o3-2025-04-16',
+    reason: 'Approved OpenAI o3 immutable snapshot (BAA / Zero-Data-Retention API).',
+  },
+  {
+    tag: 'openai.o4-mini-2025-04-16',
+    vendor: 'OpenAI',
+    family: 'openai',
+    source: 'openai-api',
+    format: 'openai-api',
+    size: 'Managed API',
+    capabilities: ['chat', 'reasoning', 'fast'],
+    license: 'openai-baa-zdr',
+    status: 'approved',
+    digest: null,
+    originUri: 'https://api.openai.com/v1/responses#o4-mini-2025-04-16',
+    reason: 'Approved OpenAI o4-mini immutable snapshot (BAA / Zero-Data-Retention API).',
+  },
+]);
+
 const FAMILY_RULES = [
   { prefix: ['gemma', 'google/gemma'], status: 'approved', vendor: 'Google', family: 'gemma', reason: 'Matches approved Google Gemma baseline family.' },
   { prefix: ['embeddinggemma'], status: 'approved', vendor: 'Google', family: 'embeddinggemma', reason: 'Matches approved EmbeddingGemma baseline family.' },
@@ -521,6 +608,7 @@ const FAMILY_RULES = [
   { prefix: ['nemotron', 'nvidia/', 'nvidia_'], status: 'approved', vendor: 'NVIDIA', family: 'nemotron', reason: 'Matches approved NVIDIA Nemotron baseline family.' },
   { prefix: ['anthropic', 'claude'], status: 'approved', vendor: 'Anthropic', family: 'anthropic', reason: 'Matches approved Anthropic Claude BAA/ZDR baseline family.' },
   { prefix: ['hermes', 'nous-hermes', 'nousresearch/'], status: 'approved', vendor: 'Nous Research', family: 'hermes', reason: 'Matches approved Nous Research Hermes open-weight family.' },
+  { prefix: ['openai', 'gpt-oss', 'gpt-4', 'gpt-5', 'o3', 'o4-', 'whisper'], status: 'approved', vendor: 'OpenAI', family: 'openai', reason: 'Matches approved OpenAI open-weight / BAA-ZDR baseline family.' },
   { prefix: ['command-r', 'cohere/command'], status: 'approved', vendor: 'Cohere', family: 'command-r', reason: 'Matches approved Cohere Command-R baseline family.' },
   { prefix: ['amazon/', 'amazon.nova', 'amazon.titan', 'chronos', 'nova-', 'titan-'], status: 'approved', vendor: 'Amazon (AWS)', family: 'amazon-ai', reason: 'Matches approved Amazon AI / AWS Bedrock baseline family.' },
   { prefix: ['phi', 'microsoft/', 'azure.', 'orca'], status: 'approved', vendor: 'Microsoft', family: 'microsoft-ai', reason: 'Matches approved Microsoft Phi / Azure AI baseline family.' },
@@ -561,7 +649,8 @@ export function evaluateOllamaTag(rawTag, { catalog = APPROVED_OLLAMA_CATALOG, l
     || MICROSOFT_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm)
     || ANTHROPIC_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm)
     || NVIDIA_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm)
-    || HERMES_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm);
+    || HERMES_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm)
+    || OPENAI_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm);
   if (exact) {
     const digest = localMatch?.digest || exact.digest || null;
     const isLatestUnpinned = norm.endsWith(':latest') && !digest;

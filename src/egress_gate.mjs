@@ -102,6 +102,16 @@ export const DEFAULT_BAA_REGISTRY = [
       'anthropic.claude-haiku-4-5-20251001',
     ],
   },
+  {
+    provider: 'openai-baa',
+    baaSigned: true,
+    zeroDataRetention: true,
+    approvedSnapshots: [
+      'openai.gpt-4.1-2025-04-14',
+      'openai.o3-2025-04-16',
+      'openai.o4-mini-2025-04-16',
+    ],
+  },
 ];
 
 const REDACTION_RULES = [

@@ -620,6 +620,34 @@ describe('verified-model-gateway security suite', () => {
       })).json();
       assert.equal(hermesClear.clearance.cleared, true);
       assert.equal(hermesClear.clearance.checklist.filter((c) => c.ok).length, 5);
+
+      // OpenAI search, 5/5 clearance & openai-baa egress
+      const oai = await (await fetch(`${base}/api/llms/search?source=openai`)).json();
+      assert.equal(oai.ok, true);
+      assert.equal(oai.count, 6);
+      assert.ok(oai.models.some((m) => m.tag === 'openai/gpt-oss-20b' && m.digestPinned));
+      assert.ok(oai.models.some((m) => m.tag === 'openai.gpt-4.1-2025-04-14' && m.source === 'openai-api'));
+
+      for (const m of [
+        { tag: 'openai/gpt-oss-20b', source: 'openai-hf', format: 'safetensors' },
+        { tag: 'openai.gpt-4.1-2025-04-14', source: 'openai-api', format: 'openai-api' },
+      ]) {
+        const cr = await (await fetch(`${base}/api/airport/clearance`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid, model: m }),
+        })).json();
+        assert.equal(cr.clearance.cleared, true, `Expected ${m.tag} to clear 5/5`);
+        assert.equal(cr.clearance.checklist.filter((c) => c.ok).length, 5);
+      }
+
+      const oaiEg = evaluateCloudEgress({
+        provider: 'openai-baa',
+        modelVersion: 'openai.gpt-4.1-2025-04-14',
+        payloadText: 'Summary for CASE_774109, SSN 123-45-6789.',
+      });
+      assert.equal(oaiEg.ok, true);
+      assert.ok(!oaiEg.redaction.redactedText.includes('123-45-6789'));
     } finally {
       server.close();
     }
