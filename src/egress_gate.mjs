@@ -92,6 +92,16 @@ export const DEFAULT_BAA_REGISTRY = [
       'azure.phi-4-reasoning-v1',
     ],
   },
+  {
+    provider: 'anthropic-baa',
+    baaSigned: true,
+    zeroDataRetention: true,
+    approvedSnapshots: [
+      'anthropic.claude-sonnet-4-5-20250929',
+      'anthropic.claude-opus-4-1-20250805',
+      'anthropic.claude-haiku-4-5-20251001',
+    ],
+  },
 ];
 
 const REDACTION_RULES = [

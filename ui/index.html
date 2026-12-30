@@ -351,13 +351,16 @@
         <span class="badge info" id="resultCountBadge">LOADING…</span>
       </div>
       <div class="search-row">
-        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama, Meta, Microsoft, Amazon AI, or Hugging Face…" />
+        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama, Anthropic, NVIDIA, Hermes, Meta, Microsoft, Amazon, HF…" />
         <button class="btn primary" id="searchBtn" type="button">Search</button>
       </div>
       <div class="filters" id="filterChips">
         <button class="chip active" data-filter="all" type="button">All</button>
         <button class="chip" data-filter="approved" type="button">Approved</button>
         <button class="chip" data-filter="ollama" type="button">Ollama</button>
+        <button class="chip" data-filter="anthropic" type="button">Anthropic</button>
+        <button class="chip" data-filter="nvidia" type="button">NVIDIA</button>
+        <button class="chip" data-filter="hermes" type="button">Hermes</button>
         <button class="chip" data-filter="meta" type="button">Meta</button>
         <button class="chip" data-filter="microsoft" type="button">Microsoft</button>
         <button class="chip" data-filter="amazon" type="button">Amazon AI</button>
@@ -427,7 +430,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>v1.2.0</code>)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>v1.2.1</code>)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
     <span>·</span>
@@ -579,7 +582,7 @@
 
   async function runSearch() {
     const q = document.getElementById('searchInput').value.trim();
-    const src = ['ollama', 'meta', 'microsoft', 'amazon', 'hf'].includes(state.filter) ? state.filter : 'all';
+    const src = ['ollama', 'anthropic', 'nvidia', 'hermes', 'meta', 'microsoft', 'amazon', 'hf'].includes(state.filter) ? state.filter : 'all';
     document.getElementById('resultCountBadge').textContent = 'SEARCHING…';
     const data = await api(`/llms/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}`);
     state.models = data.models || [];
@@ -596,6 +599,9 @@
     if (state.filter === 'approved') items = items.filter((m) => m.status === 'approved');
     else if (state.filter === 'blocked') items = items.filter((m) => m.status === 'blocked');
     else if (state.filter === 'ollama') items = items.filter((m) => m.source.startsWith('ollama'));
+    else if (state.filter === 'anthropic') items = items.filter((m) => m.source.startsWith('anthropic'));
+    else if (state.filter === 'nvidia') items = items.filter((m) => m.source.startsWith('nvidia'));
+    else if (state.filter === 'hermes') items = items.filter((m) => m.source.startsWith('hermes'));
     else if (state.filter === 'meta') items = items.filter((m) => m.source.startsWith('meta'));
     else if (state.filter === 'microsoft') items = items.filter((m) => m.source.startsWith('microsoft'));
     else if (state.filter === 'amazon') items = items.filter((m) => m.source.startsWith('amazon'));
@@ -615,7 +621,13 @@
         ? 'Ollama (local)'
         : m.source === 'ollama-catalog'
           ? 'Ollama'
-          : m.source.startsWith('meta-')
+          : m.source === 'anthropic-api'
+            ? 'Anthropic API'
+            : m.source.startsWith('nvidia-')
+              ? 'NVIDIA AI'
+              : m.source.startsWith('hermes-')
+                ? 'Nous Hermes'
+                : m.source.startsWith('meta-')
             ? 'Meta AI'
             : m.source === 'microsoft-azure'
               ? 'Azure AI'

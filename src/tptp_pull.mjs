@@ -10,7 +10,16 @@ import path from 'node:path';
 import { coSignPromotion } from './attestation.mjs';
 import { sha256Prefixed, sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer } from './inspect_artifact.mjs';
-import { AMAZON_AI_CATALOG, META_AI_CATALOG, MICROSOFT_AI_CATALOG, evaluateOllamaTag, getOllamaCatalogView } from './ollama_catalog.mjs';
+import {
+  AMAZON_AI_CATALOG,
+  ANTHROPIC_AI_CATALOG,
+  HERMES_AI_CATALOG,
+  META_AI_CATALOG,
+  MICROSOFT_AI_CATALOG,
+  NVIDIA_AI_CATALOG,
+  evaluateOllamaTag,
+  getOllamaCatalogView,
+} from './ollama_catalog.mjs';
 import { ReceiptLedger, buildTptpMerkleTree } from './receipts.mjs';
 import { TPTP_PROTO, publicKeyDescriptor, signTptpRecord, verifyTptpRecord } from './signing.mjs';
 
@@ -199,8 +208,80 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
     }
   }
 
+  if (srcFilter === 'all' || srcFilter === 'anthropic') {
+    for (const m of ANTHROPIC_AI_CATALOG) {
+      const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} anthropic claude`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      if (seenTags.has(m.tag.toLowerCase())) continue;
+      seenTags.add(m.tag.toLowerCase());
+      results.push({
+        id: `anthropic:${m.tag}`,
+        tag: m.tag,
+        source: m.source,
+        vendor: m.vendor,
+        size: m.size,
+        format: m.format,
+        capabilities: m.capabilities || [],
+        status: m.status,
+        digest: sha384Prefixed(`anthropic-snapshot:${m.tag}`),
+        digestPinned: true,
+        originUri: m.originUri,
+        downloads: null,
+        reason: m.reason,
+      });
+    }
+  }
+
+  if (srcFilter === 'all' || srcFilter === 'nvidia') {
+    for (const m of NVIDIA_AI_CATALOG) {
+      const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} nvidia nemotron`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      if (seenTags.has(m.tag.toLowerCase())) continue;
+      seenTags.add(m.tag.toLowerCase());
+      results.push({
+        id: `nvidia:${m.tag}`,
+        tag: m.tag,
+        source: m.source,
+        vendor: m.vendor,
+        size: m.size,
+        format: m.format,
+        capabilities: m.capabilities || [],
+        status: m.status,
+        digest: m.digest || null,
+        digestPinned: Boolean(m.digest),
+        originUri: m.originUri,
+        downloads: null,
+        reason: m.reason,
+      });
+    }
+  }
+
+  if (srcFilter === 'all' || srcFilter === 'hermes') {
+    for (const m of HERMES_AI_CATALOG) {
+      const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} hermes nous nousresearch`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      if (seenTags.has(m.tag.toLowerCase())) continue;
+      seenTags.add(m.tag.toLowerCase());
+      results.push({
+        id: `hermes:${m.tag}`,
+        tag: m.tag,
+        source: m.source,
+        vendor: m.vendor,
+        size: m.size,
+        format: m.format,
+        capabilities: m.capabilities || [],
+        status: m.status,
+        digest: m.digest || null,
+        digestPinned: Boolean(m.digest),
+        originUri: m.originUri,
+        downloads: null,
+        reason: m.reason,
+      });
+    }
+  }
+
   let hfOnline = false;
-  if (liveHf && !['ollama', 'amazon', 'meta', 'microsoft'].includes(srcFilter) && q.length >= 2) {
+  if (liveHf && !['ollama', 'amazon', 'meta', 'microsoft', 'anthropic', 'nvidia', 'hermes'].includes(srcFilter) && q.length >= 2) {
     const hfItems = await fetchHuggingFaceModels(q, 8);
     if (hfItems.length > 0) hfOnline = true;
     for (const item of hfItems) {
@@ -253,10 +334,17 @@ export function runClearanceChecklist({
   const effectiveFormat = uploadedInspection?.format || baseEval.format || modelEntry.format || 'unknown';
   const isBedrockApi = effectiveFormat === 'bedrock-api' || modelEntry.source === 'amazon-bedrock';
   const isAzureApi = effectiveFormat === 'azure-api' || modelEntry.source === 'microsoft-azure';
+  const isAnthropicApi = effectiveFormat === 'anthropic-api' || modelEntry.source === 'anthropic-api';
   const effectiveDigest = uploadedInspection?.hashes?.sha384
     || baseEval.digest
     || modelEntry.digest
-    || (isBedrockApi ? sha384Prefixed(`aws-bedrock-snapshot:${tag}`) : isAzureApi ? sha384Prefixed(`azure-foundry-snapshot:${tag}`) : null);
+    || (isBedrockApi
+      ? sha384Prefixed(`aws-bedrock-snapshot:${tag}`)
+      : isAzureApi
+        ? sha384Prefixed(`azure-foundry-snapshot:${tag}`)
+        : isAnthropicApi
+          ? sha384Prefixed(`anthropic-snapshot:${tag}`)
+          : null);
   const legacySha256 = uploadedInspection?.hashes?.sha256
     || (baseEval.digest?.startsWith('sha256:') ? baseEval.digest : null)
     || (modelEntry.digest?.startsWith('sha256:') ? modelEntry.digest : null);
@@ -292,6 +380,10 @@ export function runClearanceChecklist({
     c2Ok = true;
     c2Status = 'PASS';
     c2Detail = 'Managed Azure AI Foundry snapshot (BAA / Zero-Data-Retention) — no local pickle deserialization.';
+  } else if (isAnthropicApi) {
+    c2Ok = true;
+    c2Status = 'PASS';
+    c2Detail = 'Managed Anthropic Claude API snapshot (BAA / Zero-Data-Retention) — no local pickle deserialization.';
   } else if (effectiveFormat === 'pickle-risk') {
     c2Ok = false;
     c2Status = 'BLOCKED';
@@ -492,9 +584,11 @@ export function runClearanceChecklist({
             ? `aws bedrock-runtime converse --model-id ${tag} --region us-east-1`
             : isAzureApi
               ? `az ml online-endpoint invoke --name ${tag}`
-              : ['amazon-hf', 'meta-hf', 'microsoft-hf'].includes(modelEntry.source)
-                ? `node src/cli.mjs tptp-pull ${pullFile} --source ${originUri} --out ./verified-models --trusted-keys trusted-keys.json`
-                : `node src/cli.mjs tptp-pull ${pullFile} --source ./${targetFile} --out ./verified-models --trusted-keys trusted-keys.json`,
+              : isAnthropicApi
+                ? `curl -sS https://api.anthropic.com/v1/messages -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" -d '{"model":"${tag.replace(/^anthropic\./, '')}","max_tokens":256,"messages":[]}'`
+                : ['amazon-hf', 'meta-hf', 'microsoft-hf', 'nvidia-hf', 'hermes-hf'].includes(modelEntry.source)
+                  ? `node src/cli.mjs tptp-pull ${pullFile} --source ${originUri} --out ./verified-models --trusted-keys trusted-keys.json`
+                  : `node src/cli.mjs tptp-pull ${pullFile} --source ./${targetFile} --out ./verified-models --trusted-keys trusted-keys.json`,
         }
       : null,
   };

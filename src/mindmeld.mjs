@@ -13,9 +13,12 @@ import { sha384Prefixed } from './hash_stream.mjs';
 import { scanChatTemplate } from './inspect_artifact.mjs';
 import {
   AMAZON_AI_CATALOG,
+  ANTHROPIC_AI_CATALOG,
   APPROVED_OLLAMA_CATALOG,
+  HERMES_AI_CATALOG,
   META_AI_CATALOG,
   MICROSOFT_AI_CATALOG,
+  NVIDIA_AI_CATALOG,
   evaluateOllamaTag,
 } from './ollama_catalog.mjs';
 import { ReceiptLedger, buildTptpMerkleTree } from './receipts.mjs';
@@ -58,7 +61,7 @@ export function getMindMeldConfig() {
   const stripe = loadStripeSecret();
   const seen = new Set();
   const approvedBases = [];
-  for (const m of [...APPROVED_OLLAMA_CATALOG, ...META_AI_CATALOG, ...MICROSOFT_AI_CATALOG, ...AMAZON_AI_CATALOG]) {
+  for (const m of [...APPROVED_OLLAMA_CATALOG, ...META_AI_CATALOG, ...MICROSOFT_AI_CATALOG, ...AMAZON_AI_CATALOG, ...ANTHROPIC_AI_CATALOG, ...NVIDIA_AI_CATALOG, ...HERMES_AI_CATALOG]) {
     if (m.status !== 'approved') continue;
     if (seen.has(m.tag.toLowerCase())) continue;
     seen.add(m.tag.toLowerCase());

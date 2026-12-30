@@ -570,6 +570,56 @@ describe('verified-model-gateway security suite', () => {
         assert.equal(tv.status, 0, tv.stdout + tv.stderr);
         assert.equal(JSON.parse(tv.stdout).status, 'SEALED');
       }
+
+      // Anthropic & NVIDIA search, clearance (5/5), and anthropic-baa egress
+      const anth = await (await fetch(`${base}/api/llms/search?source=anthropic`)).json();
+      assert.equal(anth.ok, true);
+      assert.equal(anth.count, 3);
+      assert.ok(anth.models.some((m) => m.tag === 'anthropic.claude-sonnet-4-5-20250929' && m.digestPinned));
+
+      const nv = await (await fetch(`${base}/api/llms/search?source=nvidia`)).json();
+      assert.equal(nv.ok, true);
+      assert.ok(nv.models.some((m) => m.tag === 'nvidia/llama-3.1-nemotron-nano-8b-gguf' && m.digestPinned));
+      assert.ok(nv.models.some((m) => m.tag === 'nvidia/NVIDIA-Nemotron-Nano-9B-v2' && m.digestPinned));
+
+      for (const m of [
+        { tag: 'anthropic.claude-sonnet-4-5-20250929', source: 'anthropic-api', format: 'anthropic-api' },
+        { tag: 'nvidia/llama-3.1-nemotron-nano-8b-gguf', source: 'nvidia-hf', format: 'gguf' },
+      ]) {
+        const cr = await (await fetch(`${base}/api/airport/clearance`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid, model: m }),
+        })).json();
+        assert.equal(cr.clearance.cleared, true, `Expected ${m.tag} to clear 5/5`);
+        assert.equal(cr.clearance.checklist.filter((c) => c.ok).length, 5);
+      }
+
+      const anthEg = evaluateCloudEgress({
+        provider: 'anthropic-baa',
+        modelVersion: 'anthropic.claude-sonnet-4-5-20250929',
+        payloadText: 'Brief for UNIT_441209, email lead@agency.example.',
+      });
+      assert.equal(anthEg.ok, true);
+      assert.ok(!anthEg.redaction.redactedText.includes('lead@agency.example'));
+
+      // Nous Research Hermes search & 5/5 clearance
+      const hermes = await (await fetch(`${base}/api/llms/search?source=hermes`)).json();
+      assert.equal(hermes.ok, true);
+      assert.equal(hermes.count, 4);
+      assert.ok(hermes.models.some((m) => m.tag === 'nousresearch/hermes-3-llama-3.1-8b-gguf' && m.digestPinned));
+      assert.ok(hermes.models.some((m) => m.tag === 'NousResearch/Hermes-4-14B' && m.digestPinned));
+
+      const hermesClear = await (await fetch(`${base}/api/airport/clearance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          model: { tag: 'nousresearch/hermes-3-llama-3.1-8b-gguf', source: 'hermes-hf', format: 'gguf' },
+        }),
+      })).json();
+      assert.equal(hermesClear.clearance.cleared, true);
+      assert.equal(hermesClear.clearance.checklist.filter((c) => c.ok).length, 5);
     } finally {
       server.close();
     }
