@@ -12,6 +12,10 @@ import { createProvenanceAttestation, coSignPromotion, verifyQuantizationChain }
 import { evaluateCloudEgress, verifyRuntimeAdmission } from './egress_gate.mjs';
 import { hashFileStream, sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer, inspectArtifactFile } from './inspect_artifact.mjs';
+import {
+  createLlamaGatekeeperServer,
+  verifyInferenceBundleOffline,
+} from './inference_gate.mjs';
 import { pinMcpServer, verifyMcpToolsList } from './mcp_pin.mjs';
 import { getOllamaCatalogView } from './ollama_catalog.mjs';
 import { ReceiptLedger } from './receipts.mjs';
@@ -26,6 +30,8 @@ Usage:
   node src/cli.mjs hash <file>
   node src/cli.mjs ollama-list [--json]
   node src/cli.mjs tptp-pull <bundle.tptp.json> --source <file-or-url> --out <dir> [--trusted-keys <keys.json>]
+  node src/cli.mjs infer-gate --model <file.gguf> --upstream <http://localhost:8080 | unix:///path/to/llama.sock> [--binary <path/to/llama-server>] [--clearance <bundle.tptp.json>] [--backend metal|cuda|vulkan|cpu] [--runner-version <ver>] [--token <bearer>] [--ledger <file.jsonl>] [--port <8088>] [--require-readonly]
+  node src/cli.mjs verify-inference <bundle.tptp.json> [--system <text-or-@file>] [--prompt <text-or-@file>] [--output <text-or-@file>] [--trusted-keys <keys.json>]
   node src/cli.mjs demo
   node src/cli.mjs verify-bundle <bundle.json>`);
 }
@@ -145,6 +151,27 @@ function verifyBundleFile(bundlePath) {
   process.exit(ok ? 0 : 1);
 }
 
+function readTextOrAtFile(val) {
+  if (val === null || val === undefined) return null;
+  const s = String(val);
+  if (s.startsWith('@')) {
+    return fs.readFileSync(s.slice(1), 'utf8');
+  }
+  return s;
+}
+
+function parseFlagArgs(args) {
+  const flags = {};
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--require-readonly') flags.requireReadOnly = true;
+    else if (a.startsWith('--') && i + 1 < args.length) {
+      flags[a.slice(2)] = args[++i];
+    }
+  }
+  return flags;
+}
+
 async function main() {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd === 'inspect' && arg) {
@@ -179,6 +206,53 @@ async function main() {
     }
     const res = await pullVerifiedModel({ bundlePath: arg, sourcePathOrUrl: source, outDir, trustedKeysPath });
     console.log(JSON.stringify(res, null, 2));
+  } else if (cmd === 'infer-gate') {
+    const flags = parseFlagArgs(process.argv.slice(3));
+    if (!flags.model || !flags.upstream) {
+      console.error('Error: --model <file.gguf> and --upstream <http://localhost:8080 | unix:///path.sock> are required.');
+      process.exit(1);
+    }
+    const port = Number(flags.port || 8088);
+    const { server, meta } = await createLlamaGatekeeperServer({
+      modelPath: flags.model,
+      upstreamUrl: flags.upstream,
+      binaryPath: flags.binary || null,
+      clearanceBundlePath: flags.clearance || null,
+      backend: flags.backend || 'metal',
+      runnerVersion: flags['runner-version'] || 'llama-server',
+      bearerToken: flags.token || process.env.LLAMA_API_KEY || '',
+      ledgerPath: flags.ledger || null,
+      requireReadOnly: Boolean(flags.requireReadOnly),
+    });
+    server.listen(port, '127.0.0.1', () => {
+      console.log(JSON.stringify({
+        status: 'listening',
+        url: `http://127.0.0.1:${port}`,
+        model_tag: meta.model.tag,
+        model_sha384: meta.model.sha384,
+        header_sha384: meta.model.headerSha384,
+        read_only: meta.model.readOnly,
+        runner_sha384: meta.runner.sha384,
+        runner_version: meta.runner.version,
+        backend: meta.runner.backend,
+        clearance_record_id: meta.clearanceRecordId,
+        key_id: meta.keyId,
+        alg: meta.alg,
+      }, null, 2));
+    });
+  } else if (cmd === 'verify-inference' && arg) {
+    const flags = parseFlagArgs(process.argv.slice(4));
+    const bundle = JSON.parse(fs.readFileSync(arg, 'utf8'));
+    const trustedKeys = flags['trusted-keys'] ? JSON.parse(fs.readFileSync(flags['trusted-keys'], 'utf8')) : null;
+    const res = verifyInferenceBundleOffline({
+      bundle,
+      systemPrompt: readTextOrAtFile(flags.system),
+      inputPrompt: readTextOrAtFile(flags.prompt),
+      outputText: readTextOrAtFile(flags.output),
+      trustedKeys,
+    });
+    console.log(JSON.stringify(res, null, 2));
+    process.exit(res.ok ? 0 : 1);
   } else if (cmd === 'demo') {
     runDemo();
   } else if (cmd === 'verify-bundle' && arg) {

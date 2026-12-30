@@ -19,6 +19,12 @@ import {
 } from './attestation.mjs';
 import { evaluateCloudEgress, verifyRuntimeAdmission } from './egress_gate.mjs';
 import { sha384Prefixed } from './hash_stream.mjs';
+import {
+  INFERENCE_BOUNDARY_NOTE,
+  attestInferenceRun,
+  invokeUpstreamLlama,
+  verifyInferenceBundleOffline,
+} from './inference_gate.mjs';
 import { inspectArtifactBuffer } from './inspect_artifact.mjs';
 import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from './mcp_pin.mjs';
 import { createMindMeldOrder, createStripeCheckoutIfConfigured, getMindMeldConfig } from './mindmeld.mjs';
@@ -77,6 +83,7 @@ function createSandboxSession() {
     ledger,
     approvedStore: new Map(),
     pullBundles: new Map(),
+    inferenceBundles: new Map(),
     mindmeldOrders: new Map(),
     pinnedServers: new Map(),
     actsCompleted: { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false },
@@ -216,9 +223,10 @@ export function createGatewayServer() {
           ok: true,
           brand: 'AI Root Port',
           service: 'verified-model-gateway',
-          version: '1.2.3',
+          version: '1.3.0',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
+          inferenceAttestation: 'TPTP-v1.0.2-ML-DSA-65',
           llmCalls: 0,
           activeSessions: sessions.size,
         });
@@ -991,6 +999,166 @@ export function createGatewayServer() {
         const safeName = (modelKey || 'ai-root-port').replace(/[^a-z0-9._-]/g, '-');
         sendJson(res, 200, bundle, {
           'Content-Disposition': `attachment; filename="${safeName}.tptp.json"`,
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/airport/inference-config') {
+        const liveUrl = process.env.LLAMA_SERVER_URL || '';
+        const liveSocket = process.env.LLAMA_SERVER_SOCKET || '';
+        sendJson(res, 200, {
+          ok: true,
+          liveRunnerAttached: Boolean(liveUrl || liveSocket),
+          runnerVersion: process.env.LLAMA_RUNNER_VERSION || 'llama.cpp-v1.0 (llama-server)',
+          defaultBackend: process.env.LLAMA_BACKEND || 'metal',
+          boundaryNote: INFERENCE_BOUNDARY_NOTE,
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/airport/attest-inference') {
+        const body = await readJson(req);
+        const s = getSession(body.sessionId) || createSandboxSession();
+        const model = body.model && typeof body.model === 'object' ? body.model : null;
+        if (!model || !model.tag) {
+          return sendJson(res, 400, { ok: false, error: 'Missing model object with tag.' });
+        }
+
+        const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : '';
+        const inputPrompt = typeof body.inputPrompt === 'string' ? body.inputPrompt : '';
+        let outputText = typeof body.outputText === 'string' ? body.outputText : '';
+        let tokenCount = body.tokenCount ?? null;
+        let finishReason = body.finishReason || 'stop';
+        let startedAt = body.startedAt || null;
+        let completedAt = body.completedAt || null;
+
+        const liveUrl = process.env.LLAMA_SERVER_URL || '';
+        const liveSocket = process.env.LLAMA_SERVER_SOCKET || '';
+        if (body.runLive === true && (liveUrl || liveSocket)) {
+          if (!inputPrompt.trim()) {
+            return sendJson(res, 400, { ok: false, error: 'inputPrompt is required for live inference.' });
+          }
+          const messages = [];
+          if (systemPrompt.trim()) messages.push({ role: 'system', content: systemPrompt });
+          messages.push({ role: 'user', content: inputPrompt });
+          const params = body.params || {};
+          startedAt = new Date().toISOString();
+          const upstream = await invokeUpstreamLlama({
+            upstreamUrl: liveUrl || null,
+            socketPath: liveSocket || null,
+            bearerToken: process.env.LLAMA_API_KEY || '',
+            endpointPath: '/v1/chat/completions',
+            body: {
+              messages,
+              ...(params.temperature !== undefined && params.temperature !== null && params.temperature !== '' ? { temperature: Number(params.temperature) } : {}),
+              ...(params.top_p !== undefined && params.top_p !== null && params.top_p !== '' ? { top_p: Number(params.top_p) } : {}),
+              ...(params.seed !== undefined && params.seed !== null && params.seed !== '' ? { seed: Number(params.seed) } : {}),
+              ...(params.max_tokens !== undefined && params.max_tokens !== null && params.max_tokens !== '' ? { max_tokens: Number(params.max_tokens) } : {}),
+              stream: false,
+            },
+          });
+          completedAt = new Date().toISOString();
+          outputText = upstream.outputText;
+          tokenCount = upstream.tokenCount;
+          finishReason = upstream.finishReason;
+        }
+
+        const result = attestInferenceRun({
+          model,
+          clearanceRecordId: body.clearanceRecordId || null,
+          runner: {
+            version: body.runnerVersion || process.env.LLAMA_RUNNER_VERSION || 'llama.cpp-v1.0 (llama-server)',
+            sha384: body.runnerSha384 || null,
+            backend: body.backend || process.env.LLAMA_BACKEND || 'metal',
+          },
+          systemPrompt,
+          inputPrompt,
+          outputText,
+          params: body.params || {},
+          tokenCount,
+          finishReason,
+          startedAt,
+          completedAt,
+          authorityKeyPair: s.authority,
+          ledger: s.ledger,
+        });
+
+        while (s.inferenceBundles.size >= 100) {
+          const oldest = s.inferenceBundles.keys().next().value;
+          if (oldest) s.inferenceBundles.delete(oldest);
+          else break;
+        }
+        s.inferenceBundles.set(result.inferenceId, result);
+
+        const safeSlug = String(model.tag).replace(/[^A-Za-z0-9._-]/g, '-').toLowerCase();
+        const bundleFile = `${safeSlug}-${result.inferenceId.toLowerCase()}.tptp.json`;
+        sendJson(res, 201, {
+          ok: true,
+          attestation: {
+            inferenceId: result.inferenceId,
+            createdAt: result.createdAt,
+            model: result.model,
+            runner: result.runner,
+            params: result.params,
+            hashes: result.hashes,
+            tokenCount: result.tokenCount,
+            finishReason: result.finishReason,
+            startedAt: result.startedAt,
+            completedAt: result.completedAt,
+            recordId: result.recordId,
+            merkleRoot: result.merkleRoot,
+            signatureBytes: result.signatureBytes,
+            boundaryNote: result.boundaryNote,
+            bundleFilename: bundleFile,
+          },
+          cliCommands: {
+            gatekeeper: `node src/cli.mjs infer-gate --model ./${safeSlug}.gguf --upstream http://localhost:8080 --binary ./llama-server --backend ${result.runner.backend} --port 8088 --require-readonly`,
+            verifyBundle: `jq '{keys: .keys}' ${bundleFile} > trusted-keys.json && node src/cli.mjs verify-inference ${bundleFile} --prompt @prompt.txt --output @output.txt --trusted-keys trusted-keys.json`,
+            verifyOutput: `tptp-verify ${bundleFile} --trusted-keys trusted-keys.json --artifact output.txt`,
+          },
+          session: sessionSnapshot(s),
+        });
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/airport/verify-inference') {
+        const body = await readJson(req);
+        const s = body.sessionId ? getSession(body.sessionId) : null;
+        let bundle = body.bundle && typeof body.bundle === 'object' ? body.bundle : null;
+        let trustedKeys = null;
+
+        if (!bundle && body.inferenceId && s) {
+          const found = s.inferenceBundles.get(String(body.inferenceId));
+          if (!found) {
+            return sendJson(res, 404, { ok: false, error: 'Attested inference receipt not found in session.' });
+          }
+          bundle = found.tptpBundle;
+          trustedKeys = [publicKeyDescriptor(s.authority)];
+        }
+        if (!bundle) {
+          return sendJson(res, 400, { ok: false, error: 'Provide either a TPTP bundle or a valid sessionId + inferenceId.' });
+        }
+
+        const verification = verifyInferenceBundleOffline({
+          bundle,
+          systemPrompt: body.systemPrompt !== undefined ? body.systemPrompt : null,
+          inputPrompt: body.inputPrompt !== undefined ? body.inputPrompt : null,
+          outputText: body.outputText !== undefined ? body.outputText : null,
+          trustedKeys,
+        });
+        sendJson(res, 200, { ok: true, verification });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/airport/inference-bundle') {
+        const s = getSession(url.searchParams.get('sessionId'));
+        if (!s) return sendJson(res, 404, { ok: false, error: 'Session not found or expired.' });
+        const id = String(url.searchParams.get('id') || '').trim();
+        const found = id ? s.inferenceBundles.get(id) : [...s.inferenceBundles.values()].pop();
+        if (!found) return sendJson(res, 404, { ok: false, error: 'Inference bundle not found.' });
+        const safeSlug = String(found.model.tag).replace(/[^A-Za-z0-9._-]/g, '-').toLowerCase();
+        sendJson(res, 200, found.tptpBundle, {
+          'Content-Disposition': `attachment; filename="${safeSlug}-${found.inferenceId.toLowerCase()}.tptp.json"`,
         });
         return;
       }

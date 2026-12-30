@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -16,6 +17,11 @@ import {
 } from '../src/attestation.mjs';
 import { evaluateCloudEgress, verifyRuntimeAdmission } from '../src/egress_gate.mjs';
 import { hashBuffer, resolveOciDigest } from '../src/hash_stream.mjs';
+import {
+  attestInferenceRun,
+  createLlamaGatekeeperServer,
+  verifyInferenceBundleOffline,
+} from '../src/inference_gate.mjs';
 import { inspectArtifactBuffer } from '../src/inspect_artifact.mjs';
 import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from '../src/mcp_pin.mjs';
 import { isMindMeldCompatible } from '../src/mindmeld.mjs';
@@ -728,6 +734,292 @@ describe('verified-model-gateway security suite', () => {
       assert.match(okJson.checkout.note, /Preview mode/i);
     } finally {
       server.close();
+    }
+  });
+
+  it('13. Option A inference gatekeeper, privacy-by-hash TPTP v1.0.2 leaves, tamper detection & HTTP API', async () => {
+    const authority = generateMlDsa65KeyPair('authority:infer-test');
+    const trusted = [publicKeyDescriptor(authority)];
+    const secretSystem = 'SYS_SECRET_POLICY_4481';
+    const secretPrompt = 'PATIENT_SECRET_99412 summarize vitals';
+    const secretOutput = 'RECOMMENDATION_ALPHA_77 stable reading';
+
+    // A. Direct attest + privacy-by-hash + offline verify + tptp-verify --artifact
+    const attested = attestInferenceRun({
+      model: { tag: 'gemma4:12b', digest: `sha256:${'1'.repeat(64)}`, headerSha384: `sha384:${'2'.repeat(96)}` },
+      clearanceRecordId: `sha384:${'3'.repeat(96)}`,
+      runner: { version: 'llama.cpp-v1.0', sha384: `sha384:${'4'.repeat(96)}`, backend: 'metal' },
+      systemPrompt: secretSystem,
+      inputPrompt: secretPrompt,
+      outputText: secretOutput,
+      params: { temperature: 0.2, top_p: 0.95, seed: 42, max_tokens: 128 },
+      tokenCount: 11,
+      finishReason: 'stop',
+      authorityKeyPair: authority,
+    });
+
+    const bundleRaw = JSON.stringify(attested.tptpBundle);
+    assert.equal(bundleRaw.includes('SYS_SECRET_POLICY_4481'), false, 'raw systemPrompt leaked into TPTP bundle');
+    assert.equal(bundleRaw.includes('PATIENT_SECRET_99412'), false, 'raw inputPrompt leaked into TPTP bundle');
+    assert.equal(bundleRaw.includes('RECOMMENDATION_ALPHA_77'), false, 'raw outputText leaked into TPTP bundle');
+    assert.equal(attested.signatureBytes, 3309);
+
+    const vOk = verifyInferenceBundleOffline({
+      bundle: attested.tptpBundle,
+      systemPrompt: secretSystem,
+      inputPrompt: secretPrompt,
+      outputText: secretOutput,
+      trustedKeys: trusted,
+    });
+    assert.equal(vOk.ok, true);
+    assert.equal(vOk.status, 'SEALED_MATCH');
+    assert.equal(vOk.checks.system_prompt_matched, true);
+    assert.equal(vOk.checks.input_prompt_matched, true);
+    assert.equal(vOk.checks.output_matched, true);
+
+    assert.equal(verifyInferenceBundleOffline({
+      bundle: attested.tptpBundle,
+      systemPrompt: secretSystem + '!',
+      inputPrompt: secretPrompt,
+      outputText: secretOutput,
+      trustedKeys: trusted,
+    }).ok, false);
+    assert.equal(verifyInferenceBundleOffline({
+      bundle: attested.tptpBundle,
+      systemPrompt: secretSystem,
+      inputPrompt: secretPrompt.slice(0, -1) + 'X',
+      outputText: secretOutput,
+      trustedKeys: trusted,
+    }).ok, false);
+    assert.equal(verifyInferenceBundleOffline({
+      bundle: attested.tptpBundle,
+      systemPrompt: secretSystem,
+      inputPrompt: secretPrompt,
+      outputText: secretOutput + '.',
+      trustedKeys: trusted,
+    }).ok, false);
+
+    if (fs.existsSync(TPTP_VERIFY_BIN)) {
+      const tmpV = fs.mkdtempSync(path.join(os.tmpdir(), 'vmg-inf-tv-'));
+      try {
+        const bFile = path.join(tmpV, 'inf.tptp.json');
+        const kFile = path.join(tmpV, 'keys.json');
+        const outFile = path.join(tmpV, 'output.txt');
+        fs.writeFileSync(bFile, JSON.stringify(attested.tptpBundle, null, 2));
+        fs.writeFileSync(kFile, JSON.stringify({ keys: attested.tptpBundle.keys }, null, 2));
+        fs.writeFileSync(outFile, secretOutput);
+        const tv = spawnSync(
+          process.execPath,
+          ['--no-warnings=ExperimentalWarning', TPTP_VERIFY_BIN, bFile, '--trusted-keys', kFile, '--artifact', outFile, '--json'],
+          { encoding: 'utf8' },
+        );
+        assert.equal(tv.status, 0, tv.stdout + tv.stderr);
+        const parsed = JSON.parse(tv.stdout);
+        assert.equal(parsed.ok, true);
+        assert.equal(parsed.status, 'SEALED');
+        assert.equal(parsed.checks.raw_artifact_matched, true);
+      } finally {
+        fs.rmSync(tmpV, { recursive: true, force: true });
+      }
+    }
+
+    // B. Option A live gatekeeper proxy against mock loopback llama-server
+    const tmpGk = fs.mkdtempSync(path.join(os.tmpdir(), 'vmg-gk-'));
+    const modelFile = path.join(tmpGk, 'approved.gguf');
+    const poisonFile = path.join(tmpGk, 'poison.gguf');
+    const binFile = path.join(tmpGk, 'llama-server');
+    fs.writeFileSync(modelFile, fx.approvedGguf);
+    fs.writeFileSync(poisonFile, fx.poisonedTemplateGguf);
+    fs.writeFileSync(binFile, Buffer.from('mock-llama-server-binary-v1'));
+    const expectedBearer = 'test-boot-token-123';
+    const mockReply = 'Mock llama completion output (verified).';
+
+    const mockLlama = http.createServer((req, res) => {
+      if (req.headers.authorization !== `Bearer ${expectedBearer}`) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unauthorized' }));
+        return;
+      }
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          id: 'chatcmpl-mock-1',
+          choices: [{ index: 0, message: { role: 'assistant', content: mockReply }, finish_reason: 'stop' }],
+          usage: { completion_tokens: 7 },
+        }));
+      });
+    });
+
+    await new Promise((resolve) => mockLlama.listen(0, '127.0.0.1', resolve));
+    const mockPort = mockLlama.address().port;
+
+    let gatekeeper = null;
+    const apiServer = createGatewayServer();
+    try {
+      // Poisoned chat_template GGUF refused at startup
+      await assert.rejects(
+        () => createLlamaGatekeeperServer({
+          modelPath: poisonFile,
+          upstreamUrl: `http://127.0.0.1:${mockPort}`,
+          bearerToken: expectedBearer,
+          binaryPath: binFile,
+        }),
+        /Chat-template poisoning|refused model/i,
+      );
+
+      gatekeeper = await createLlamaGatekeeperServer({
+        modelPath: modelFile,
+        upstreamUrl: `http://127.0.0.1:${mockPort}`,
+        bearerToken: expectedBearer,
+        binaryPath: binFile,
+        backend: 'metal',
+        runnerVersion: 'llama.cpp-v1.0-test',
+        authorityKeyPair: authority,
+      });
+      await new Promise((resolve) => gatekeeper.server.listen(0, '127.0.0.1', resolve));
+      const gkBase = `http://127.0.0.1:${gatekeeper.server.address().port}`;
+
+      const gkHealth = await (await fetch(`${gkBase}/health`)).json();
+      assert.equal(gkHealth.ok, true);
+      assert.match(gkHealth.model.sha384, /^sha384:[a-f0-9]{96}$/);
+      assert.match(gkHealth.runner.sha384, /^sha384:[a-f0-9]{96}$/);
+      assert.ok(gkHealth.model.headerSha384);
+
+      // stream: true cleanly rejected
+      const streamRes = await fetch(`${gkBase}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stream: true, messages: [{ role: 'user', content: 'hi' }] }),
+      });
+      assert.equal(streamRes.status, 400);
+
+      // Synchronous chat completion sealed with TPTP headers + downloadable bundle
+      const chatRes = await fetch(`${gkBase}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            { role: 'system', content: 'Be terse.' },
+            { role: 'user', content: 'Ping check.' },
+          ],
+          temperature: 0.1,
+          seed: 7,
+          max_tokens: 64,
+        }),
+      });
+      assert.equal(chatRes.status, 200);
+      assert.equal(chatRes.headers.get('x-tptp-alg'), 'ML-DSA-65');
+      assert.match(chatRes.headers.get('x-tptp-record-id'), /^sha384:[a-f0-9]{96}$/);
+      assert.match(chatRes.headers.get('x-tptp-output-sha384'), /^sha384:[a-f0-9]{96}$/);
+      const receiptPath = chatRes.headers.get('x-tptp-receipt-path');
+      assert.ok(receiptPath?.startsWith('/receipts/INF-'));
+      const chatJson = await chatRes.json();
+      assert.equal(chatJson.choices[0].message.content, mockReply);
+
+      const gkBundle = await (await fetch(`${gkBase}${receiptPath}`)).json();
+      const gkVerify = verifyInferenceBundleOffline({
+        bundle: gkBundle,
+        systemPrompt: 'Be terse.',
+        inputPrompt: 'user: Ping check.',
+        outputText: mockReply,
+        trustedKeys: trusted,
+      });
+      assert.equal(gkVerify.ok, true);
+      assert.equal(gkVerify.status, 'SEALED_MATCH');
+
+      if (fs.existsSync(TPTP_VERIFY_BIN)) {
+        const bFile = path.join(tmpGk, 'gk.tptp.json');
+        const kFile = path.join(tmpGk, 'gk-keys.json');
+        const outFile = path.join(tmpGk, 'gk-out.txt');
+        fs.writeFileSync(bFile, JSON.stringify(gkBundle, null, 2));
+        fs.writeFileSync(kFile, JSON.stringify({ keys: gkBundle.keys }, null, 2));
+        fs.writeFileSync(outFile, mockReply);
+        const tv = spawnSync(
+          process.execPath,
+          ['--no-warnings=ExperimentalWarning', TPTP_VERIFY_BIN, bFile, '--trusted-keys', kFile, '--artifact', outFile, '--json'],
+          { encoding: 'utf8' },
+        );
+        assert.equal(tv.status, 0, tv.stdout + tv.stderr);
+        const parsed = JSON.parse(tv.stdout);
+        assert.equal(parsed.ok, true);
+        assert.equal(parsed.status, 'SEALED');
+        assert.equal(parsed.checks.raw_artifact_matched, true);
+      }
+
+      // C. Airport HTTP API end-to-end
+      await new Promise((resolve) => apiServer.listen(0, '127.0.0.1', resolve));
+      const base = `http://127.0.0.1:${apiServer.address().port}`;
+
+      const h = await (await fetch(`${base}/api/health`)).json();
+      assert.equal(h.version, '1.3.0');
+      assert.equal(h.inferenceAttestation, 'TPTP-v1.0.2-ML-DSA-65');
+
+      const cfg = await (await fetch(`${base}/api/airport/inference-config`)).json();
+      assert.equal(cfg.ok, true);
+      assert.equal(typeof cfg.liveRunnerAttached, 'boolean');
+
+      const sess = await (await fetch(`${base}/api/sandbox/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+      const sid = sess.session.sessionId;
+
+      const attestRes = await fetch(`${base}/api/airport/attest-inference`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          model: { tag: 'gemma4:12b', digest: `sha256:${'a'.repeat(64)}` },
+          runnerVersion: 'llama.cpp-v1.0 (llama-server)',
+          backend: 'metal',
+          systemPrompt: 'Sys prompt.',
+          inputPrompt: 'Test input prompt.',
+          outputText: 'Test model output.',
+          params: { temperature: 0.2, top_p: 0.95, seed: 42, max_tokens: 128 },
+        }),
+      });
+      assert.equal(attestRes.status, 201);
+      const attJson = await attestRes.json();
+      assert.equal(attJson.attestation.signatureBytes, 3309);
+      const infId = attJson.attestation.inferenceId;
+
+      const verOk = await (await fetch(`${base}/api/airport/verify-inference`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          inferenceId: infId,
+          systemPrompt: 'Sys prompt.',
+          inputPrompt: 'Test input prompt.',
+          outputText: 'Test model output.',
+        }),
+      })).json();
+      assert.equal(verOk.verification.ok, true);
+      assert.equal(verOk.verification.status, 'SEALED_MATCH');
+
+      const verBad = await (await fetch(`${base}/api/airport/verify-inference`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          inferenceId: infId,
+          systemPrompt: 'Sys prompt.',
+          inputPrompt: 'Test input prompt.',
+          outputText: 'Test model output!',
+        }),
+      })).json();
+      assert.equal(verBad.verification.ok, false);
+
+      const dlRes = await fetch(`${base}/api/airport/inference-bundle?sessionId=${sid}&id=${infId}`);
+      assert.equal(dlRes.status, 200);
+      const dlBundle = await dlRes.json();
+      assert.equal(dlBundle.protocol, 'tptp/1.0');
+      assert.equal(JSON.stringify(dlBundle).includes('Test input prompt.'), false);
+      assert.equal(JSON.stringify(dlBundle).includes('Test model output.'), false);
+    } finally {
+      mockLlama.close();
+      if (gatekeeper) gatekeeper.server.close();
+      apiServer.close();
+      fs.rmSync(tmpGk, { recursive: true, force: true });
     }
   });
 });

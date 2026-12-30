@@ -345,6 +345,15 @@
     }
     .mm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } }
+    .mm-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 560px) { .mm-grid, .mm-grid-4 { grid-template-columns: 1fr 1fr; } }
+    .verify-out {
+      margin-top: 8px; padding: 9px 11px; border-radius: 9px; font-size: 12px;
+      border: 1px solid var(--border); background: var(--surface-inner);
+    }
+    .verify-out.pass { background: #e4f3eb; border-color: #8ab8a3; color: #113b2d; }
+    .verify-out.fail { background: #faf0f3; border-color: #cf99a7; color: #5c192a; }
+    .verify-checks { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .mm-field label { display: block; font: 800 10.5px var(--mono); color: var(--muted); text-transform: uppercase; margin: 9px 0 4px; }
     .mm-field input, .mm-field select, .mm-field textarea {
       width: 100%; background: #fdfaf5; color: #0f172a; border: 1px solid #c5b6a0;
@@ -368,6 +377,7 @@
     <span class="spec-pill"><span class="dot"></span>FIPS 204 ML-DSA-65 · TPTP v1.0.2 · 0 LLM Calls</span>
   </div>
   <div class="top-actions">
+    <button class="top-btn" id="openInferBtn" type="button" style="background:linear-gradient(180deg,#ebf6f0 0%,#d6e9df 100%);border-color:#8ab8a3;color:#113b2d;">🔏 Attest Inference</button>
     <button class="top-btn" id="openMindMeldBtn" type="button" style="background:linear-gradient(180deg,#e7f2fb 0%,#cbe0f1 100%);border-color:#4d789b;color:#0f2942;">🧠 MindMeld ($9.99)</button>
     <button class="top-btn" id="resetBtn" type="button">↻ New Session</button>
     <details class="nav-more" id="moreMenu">
@@ -472,7 +482,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>v1.2.3</code>)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>v1.3.0</code>)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
     <span>·</span>
@@ -481,6 +491,90 @@
     <a href="https://github.com/that70srobot/verified-model-gateway" target="_blank" rel="noopener">GitHub</a>
   </footer>
 </main>
+
+<!-- Attested Inference Gatekeeper Modal (Option A / TPTP v1.0.2) -->
+<div class="modal-backdrop" id="inferModal" role="dialog" aria-modal="true" aria-labelledby="infTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="infTitle">🔏 Attested Inference Leaf</h2>
+      <div class="modal-actions">
+        <span class="mm-price">TPTP v1.0.2</span>
+        <button class="top-btn" id="closeInferBtn" type="button" aria-label="Close" style="height:28px;padding:0 10px;">✕</button>
+      </div>
+    </div>
+
+    <div class="selected-box" style="margin-bottom:10px;">
+      <div class="s-tag" id="infModelTag">gemma4:12b</div>
+      <div class="s-sub" id="infModelMeta">Model digest &amp; clearance record will be anchored inside the signed leaf.</div>
+    </div>
+
+    <div class="mm-grid">
+      <div class="mm-field">
+        <label for="infRunner">Runner</label>
+        <select id="infRunner">
+          <option value="llama.cpp-v1.0 (llama-server)">llama.cpp-v1.0 (llama-server)</option>
+          <option value="ollama-local">ollama-local</option>
+          <option value="vllm-local">vllm-local</option>
+        </select>
+      </div>
+      <div class="mm-field">
+        <label for="infBackend">Backend</label>
+        <select id="infBackend">
+          <option value="metal">metal (Apple Silicon)</option>
+          <option value="cuda">cuda (NVIDIA GPU)</option>
+          <option value="vulkan">vulkan</option>
+          <option value="cpu">cpu</option>
+        </select>
+      </div>
+    </div>
+    <div class="mm-field">
+      <label for="infRunnerSha">Runner Binary SHA-384 (Optional)</label>
+      <input id="infRunnerSha" placeholder="sha384:… (auto-computed by infer-gate CLI)" />
+    </div>
+
+    <div class="mm-field">
+      <label for="infSystem">System Prompt</label>
+      <textarea id="infSystem" style="min-height:54px;">You are a concise, verified local assistant. Cite uncertainty clearly.</textarea>
+    </div>
+    <div class="mm-field">
+      <label for="infPrompt">Input Prompt</label>
+      <textarea id="infPrompt" style="min-height:60px;" placeholder="Enter the exact input prompt sent to your local model…">Summarize the key risks of unpinned model weights in one sentence.</textarea>
+    </div>
+
+    <div class="mm-grid-4">
+      <div class="mm-field">
+        <label for="infTemp">Temp</label>
+        <input id="infTemp" type="number" step="0.05" min="0" max="2" value="0.2" />
+      </div>
+      <div class="mm-field">
+        <label for="infTopP">Top P</label>
+        <input id="infTopP" type="number" step="0.05" min="0" max="1" value="0.95" />
+      </div>
+      <div class="mm-field">
+        <label for="infSeed">Seed</label>
+        <input id="infSeed" type="number" step="1" min="0" value="42" />
+      </div>
+      <div class="mm-field">
+        <label for="infMaxTok">Max Tok</label>
+        <input id="infMaxTok" type="number" step="16" min="1" value="256" />
+      </div>
+    </div>
+
+    <div class="mm-field">
+      <label for="infOutput" id="infOutputLabel">Model Output (Paste local run output)</label>
+      <textarea id="infOutput" style="min-height:70px;" placeholder="Paste the exact output text generated by llama-server / Ollama…">Unpinned model weights can be silently swapped or poisoned with malicious code, breaking reproducibility and integrity.</textarea>
+    </div>
+
+    <div class="mm-notice" id="infBoundaryNotice">
+      Hashes only: raw prompts and output are hashed with SHA-384 and never placed inside the .tptp.json leaf. Proves non-tampering &amp; custody up to the host OS/TEE boundary (not cross-GPU ZKML).
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+      <button class="btn primary full" id="infSubmitBtn" type="button">🔏 Seal TPTP Inference Leaf (ML-DSA-65)</button>
+    </div>
+    <div id="infResult" style="margin-top:12px;"></div>
+  </div>
+</div>
 
 <!-- Custom Order MindMeld Creator ($9.99) -->
 <div class="modal-backdrop" id="mindMeldModal" role="dialog" aria-modal="true" aria-labelledby="mmTitle">
@@ -826,6 +920,7 @@
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
         <button class="btn success" id="downloadBundleBtn" type="button">⬇ Download ${esc(s.filename)}</button>
+        <button class="btn primary" id="openInferFromPullBtn" type="button">🔏 Attest Inference →</button>
         <button class="btn danger" id="tamperBtn" type="button">⚠ Test 1-Byte Tamper</button>
       </div>
       <div class="cmd-box">
@@ -838,6 +933,7 @@
       </div>`;
 
     document.getElementById('downloadBundleBtn').addEventListener('click', () => downloadPullBundle(clearance.model.tag, s.filename));
+    document.getElementById('openInferFromPullBtn').addEventListener('click', () => openInferModal(clearance));
     document.getElementById('tamperBtn').addEventListener('click', runTamperTest);
     well.querySelectorAll('[data-copy]').forEach((b) => {
       b.addEventListener('click', async () => {
@@ -968,6 +1064,209 @@
     const m = document.getElementById('moreMenu');
     if (m && m.open && !m.contains(e.target)) m.open = false;
   });
+
+  // Attested Inference Leaf Modal (Option A / TPTP v1.0.2)
+  const infState = {
+    liveRunnerAttached: false,
+    configLoaded: false,
+    activeModel: null,
+    clearanceRecordId: null,
+    lastInferenceId: null,
+    lastBundleFile: null,
+  };
+
+  function resolveInferModel(clearanceArg) {
+    if (clearanceArg && clearanceArg.cleared && clearanceArg.model) {
+      return {
+        model: {
+          tag: clearanceArg.model.tag,
+          digest: clearanceArg.model.digest || clearanceArg.model.artifactId,
+          sha384: clearanceArg.model.artifactId,
+          headerSha384: state.uploadedInspection?.headerHash || null,
+          chatTemplateSha384: state.uploadedInspection?.chatTemplate?.chatTemplateHash || null,
+        },
+        clearanceRecordId: clearanceArg.pullBundleSummary?.record_id || null,
+      };
+    }
+    if (state.lastClearance && state.lastClearance.cleared && state.lastClearance.model) {
+      return resolveInferModel(state.lastClearance);
+    }
+    if (state.selected) {
+      return {
+        model: {
+          tag: state.selected.tag,
+          digest: state.selected.digest || null,
+          sha384: state.selected.digest && state.selected.digest.startsWith('sha384:') ? state.selected.digest : null,
+          headerSha384: state.uploadedInspection?.headerHash || null,
+          chatTemplateSha384: state.uploadedInspection?.chatTemplate?.chatTemplateHash || null,
+        },
+        clearanceRecordId: null,
+      };
+    }
+    return {
+      model: { tag: 'gemma4:12b', digest: null, sha384: null, headerSha384: null, chatTemplateSha384: null },
+      clearanceRecordId: null,
+    };
+  }
+
+  async function loadInferConfig() {
+    if (infState.configLoaded) return;
+    try {
+      const cfg = await api('/airport/inference-config');
+      infState.liveRunnerAttached = Boolean(cfg.liveRunnerAttached);
+      if (cfg.defaultBackend) {
+        const bSel = document.getElementById('infBackend');
+        if ([...bSel.options].some((o) => o.value === cfg.defaultBackend)) bSel.value = cfg.defaultBackend;
+      }
+      if (infState.liveRunnerAttached) {
+        document.getElementById('infOutputLabel').textContent = 'Model Output (Live local runner ready — leave blank to run live)';
+      }
+      infState.configLoaded = true;
+    } catch {
+      // Keep default offline sealer UI
+    }
+  }
+
+  async function openInferModal(clearanceArg = null) {
+    const resolved = resolveInferModel(clearanceArg);
+    infState.activeModel = resolved.model;
+    infState.clearanceRecordId = resolved.clearanceRecordId;
+    document.getElementById('infModelTag').textContent = resolved.model.tag;
+    const digestTxt = resolved.model.sha384 || resolved.model.digest || 'catalog reference (will hash deterministically)';
+    const clrTxt = resolved.clearanceRecordId ? ` · Clearance ${shortHash(resolved.clearanceRecordId)}` : ' · Run Pre-Flight Checkoff to link clearance record';
+    document.getElementById('infModelMeta').textContent = `Digest: ${shortHash(digestTxt)}${clrTxt}`;
+    document.getElementById('inferModal').classList.add('open');
+    await loadInferConfig();
+  }
+
+  document.getElementById('openInferBtn').addEventListener('click', () => openInferModal(null));
+  document.getElementById('closeInferBtn').addEventListener('click', () => {
+    document.getElementById('inferModal').classList.remove('open');
+  });
+  document.getElementById('inferModal').addEventListener('click', (e) => {
+    if (e.target.id === 'inferModal') e.currentTarget.classList.remove('open');
+  });
+
+  function bindMiniCopyButtons(root) {
+    root.querySelectorAll('[data-copy]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(b.dataset.copy);
+          b.classList.add('copied');
+          b.textContent = '✓ Copied';
+          setTimeout(() => {
+            b.classList.remove('copied');
+            b.textContent = 'Copy';
+          }, 1800);
+          toast('Copied command.');
+        } catch {
+          toast('Copy failed — select text manually.');
+        }
+      });
+    });
+  }
+
+  document.getElementById('infSubmitBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('infSubmitBtn');
+    const out = document.getElementById('infResult');
+    btn.disabled = true;
+    btn.textContent = 'Hashing & signing ML-DSA-65…';
+    try {
+      const outputText = document.getElementById('infOutput').value;
+      const runLive = infState.liveRunnerAttached && !outputText.trim();
+      const data = await postJson('/airport/attest-inference', {
+        sessionId: state.sessionId,
+        model: infState.activeModel || resolveInferModel(null).model,
+        clearanceRecordId: infState.clearanceRecordId,
+        runnerVersion: document.getElementById('infRunner').value,
+        runnerSha384: document.getElementById('infRunnerSha').value.trim() || null,
+        backend: document.getElementById('infBackend').value,
+        systemPrompt: document.getElementById('infSystem').value,
+        inputPrompt: document.getElementById('infPrompt').value,
+        outputText,
+        params: {
+          temperature: document.getElementById('infTemp').value,
+          top_p: document.getElementById('infTopP').value,
+          seed: document.getElementById('infSeed').value,
+          max_tokens: document.getElementById('infMaxTok').value,
+        },
+        runLive,
+      });
+      state.sessionId = data.session.sessionId;
+      const a = data.attestation;
+      const cmds = data.cliCommands;
+      infState.lastInferenceId = a.inferenceId;
+      infState.lastBundleFile = a.bundleFilename;
+      const dlUrl = `${API_BASE}/airport/inference-bundle?sessionId=${encodeURIComponent(state.sessionId)}&id=${encodeURIComponent(a.inferenceId)}`;
+
+      out.innerHTML = `<div class="pull-well ready">
+        <div style="font-size:13px;color:#113b2d;"><strong>✓ Inference Leaf ${esc(a.inferenceId)} Sealed</strong> · ML-DSA-65 (${a.signatureBytes} B)</div>
+        <div class="kv-grid">
+          <div class="kv"><div class="k">Record ID</div><div class="v">${esc(shortHash(a.recordId))}</div></div>
+          <div class="kv"><div class="k">Merkle Root</div><div class="v">${esc(shortHash(a.merkleRoot))}</div></div>
+          <div class="kv"><div class="k">Prompt SHA-384</div><div class="v">${esc(shortHash(a.hashes.input_prompt_sha384))}</div></div>
+          <div class="kv"><div class="k">Output SHA-384</div><div class="v">${esc(shortHash(a.hashes.output_sha384))}</div></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          <a class="btn success" href="${dlUrl}" download="${esc(a.bundleFilename)}" style="text-decoration:none;">⬇ Download .tptp.json</a>
+          <button class="btn primary" id="infVerifyBtn" type="button">✓ Verify Current Text Against Seal</button>
+        </div>
+        <div style="font-size:11.5px;color:#1e293b;margin-top:7px;">Try changing 1 character in the prompt or output above and click Verify again to watch tamper detection catch it.</div>
+        <div id="infVerifyOut"></div>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>Run Option A local gatekeeper (llama-server)</span><button class="copy-mini" data-copy="${esc(cmds.gatekeeper)}" type="button">Copy</button></div>
+          <pre class="cmd-code">${esc(cmds.gatekeeper)}</pre>
+        </div>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>Offline verify with tptp-verify</span><button class="copy-mini" data-copy="${esc(cmds.verifyOutput)}" type="button">Copy</button></div>
+          <pre class="cmd-code">${esc(cmds.verifyOutput)}</pre>
+        </div>
+      </div>`;
+      bindMiniCopyButtons(out);
+      document.getElementById('infVerifyBtn').addEventListener('click', runVerifyInference);
+      out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      await refreshLedger();
+      toast(`Sealed inference leaf ${a.inferenceId}.`);
+    } catch (err) {
+      out.innerHTML = `<div class="pull-well blocked" style="font-size:12.5px;color:#5c192a;"><strong>✗ Attestation failed:</strong> ${esc(err.message)}</div>`;
+      out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🔏 Seal TPTP Inference Leaf (ML-DSA-65)';
+    }
+  });
+
+  async function runVerifyInference() {
+    if (!infState.lastInferenceId) return;
+    const vOut = document.getElementById('infVerifyOut');
+    if (!vOut) return;
+    try {
+      const data = await postJson('/airport/verify-inference', {
+        sessionId: state.sessionId,
+        inferenceId: infState.lastInferenceId,
+        systemPrompt: document.getElementById('infSystem').value,
+        inputPrompt: document.getElementById('infPrompt').value,
+        outputText: document.getElementById('infOutput').value,
+      });
+      const v = data.verification;
+      const pills = [
+        ['system_prompt_matched', 'System Prompt'],
+        ['input_prompt_matched', 'Input Prompt'],
+        ['output_matched', 'Output Text'],
+        ['record_sig_valid', 'ML-DSA-65 Record'],
+        ['seal_sig_valid', 'ML-DSA-65 Seal'],
+        ['merkle_proof_valid', 'Merkle Proof'],
+      ].filter(([k]) => v.checks[k] !== null && v.checks[k] !== undefined)
+       .map(([k, label]) => `<span class="badge ${v.checks[k] ? 'ok' : 'bad'}">${v.checks[k] ? '✓' : '✗'} ${esc(label)}</span>`)
+       .join('');
+      vOut.innerHTML = `<div class="verify-out ${v.ok ? 'pass' : 'fail'}">
+        <strong>${v.ok ? '✓ SEALED MATCH' : '✗ TAMPER / MISMATCH DETECTED'}</strong> — ${esc(v.summary)}
+        <div class="verify-checks">${pills}</div>
+      </div>`;
+    } catch (err) {
+      vOut.innerHTML = `<div class="verify-out fail"><strong>✗ Verify error:</strong> ${esc(err.message)}</div>`;
+    }
+  }
 
   // MindMeld Creator ($9.99)
   let mmLoaded = false;
