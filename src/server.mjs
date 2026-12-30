@@ -204,7 +204,7 @@ export function createGatewayServer() {
         sendJson(res, 200, {
           ok: true,
           service: 'verified-model-gateway',
-          version: '1.0.0',
+          version: '1.0.1',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,
@@ -808,12 +808,20 @@ export function createGatewayServer() {
           s.gates.g5 = 'block';
         } else {
           // egress-baa-redact
+          const DOMAIN_SNAPSHOTS = {
+            hospital: 'clinical-llm-2026-10-01',
+            tactical: 'tactical-vlm-2026-11-15',
+            edge: 'edge-coder-2026-12-01',
+            capitol: 'capitol-legis-2026-11-01',
+            wardept: 'wardept-c2-2026-12-01',
+          };
+          const modelVersion = DOMAIN_SNAPSHOTS[body.domain] || 'clinical-llm-2026-10-01';
           const prompt = typeof body.payloadText === 'string' && body.payloadText.trim()
             ? body.payloadText.slice(0, 4000)
             : fixtures.syntheticCloudPrompt;
           const resEg = evaluateCloudEgress({
             provider: 'sovereign-cloud-baa',
-            modelVersion: 'clinical-llm-2026-10-01',
+            modelVersion,
             payloadText: prompt,
           });
           const elapsedMs = Number((Number(process.hrtime.bigint() - t0) / 1e6).toFixed(2));

@@ -282,6 +282,8 @@
       <button class="domain-tab active" data-domain="hospital" type="button">🏥 Hospital Group (HIPAA)</button>
       <button class="domain-tab" data-domain="tactical" type="button">🛡️ Tactical Edge (DDIL)</button>
       <button class="domain-tab" data-domain="edge" type="button">☁️ Edge AI Fleet (Workers)</button>
+      <button class="domain-tab" data-domain="capitol" type="button">🏛️ Capitol Hill (Congress)</button>
+      <button class="domain-tab" data-domain="wardept" type="button">⭐ Dept. of War (WarDept)</button>
     </div>
   </section>
 
@@ -425,6 +427,20 @@
       officer: 'Release Engineering Officer',
       payloadSample: 'Analyze incident ticket PAT_110293 submitted by sre@fleet.example (555-777-8821) referencing account SSN 987-65-4321 and return safe remediation steps.',
       runtimeLabel: 'Global Edge Inference Worker',
+    },
+    capitol: {
+      subtitle: 'Capitol Hill (Congress) mode: verify legislative & committee AI weights by SHA-384 digest, block pickle RCE & poisoned chat templates, freeze rogue MCP tools, enforce read-only mounts, and redact constituent PII before FedRAMP/ZDR egress.',
+      org: 'Capitol Hill Oversight Authority',
+      officer: 'Congressional Security Officer',
+      payloadSample: 'Draft committee brief for constituent case CASE_774109 (DOB 1971-09-03, SSN 123-45-6789, contact staffer@committee.example or 202-555-0194). Summarize statutory timeline without external disclosure.',
+      runtimeLabel: 'Capitol Air-Gapped Legislative Cluster',
+    },
+    wardept: {
+      subtitle: 'Dept. of War (WarDept) mode: CNSA 2.0-aligned post-quantum (ML-DSA-65 + SHA-384) model provenance for air-gapped C2 & mission enclaves — zero-exec weight inspection, MCP rug-pull freeze, TOCTOU mount protection & offline TPTP proofs.',
+      org: 'Dept. of War Cyber & AI Authority',
+      officer: 'WarDept Authorizing Official (AO)',
+      payloadSample: 'Compile readiness brief for UNIT_441209 on sortie MISSION_908312 (GRID_338210, POC DODID_8841209, email ao@wardept.example, phone 703-555-0148). Flag logistics constraints prior to command handoff.',
+      runtimeLabel: 'Air-Gapped C2 / Mission Inference Enclave',
     },
   };
 
@@ -738,7 +754,7 @@
   async function runAct4(variant) { applyActResponse(await postJson('/sandbox/act/4', { sessionId: state.session.sessionId, variant })); }
   async function runAct5(mode) {
     const payloadText = document.getElementById('cloudPayloadInput')?.value || DOMAINS[state.domain].payloadSample;
-    applyActResponse(await postJson('/sandbox/act/5', { sessionId: state.session.sessionId, mode, payloadText }));
+    applyActResponse(await postJson('/sandbox/act/5', { sessionId: state.session.sessionId, mode, domain: state.domain, payloadText }));
   }
 
   async function runTamperTest() {

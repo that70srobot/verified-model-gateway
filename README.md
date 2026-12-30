@@ -1,8 +1,9 @@
-# Verified Model Gateway (`v1.0.0`)
+# Verified Model Gateway (`v1.0.1`)
 
 **Interactive Post-Quantum AI Model Origin & MCP Provenance Sandbox**
 
 - **Live Guided Sandbox:** [https://superstack.solutions/model-gateway](https://superstack.solutions/model-gateway)
+- **5 Built-In Scenario Presets:** Hospital Group (HIPAA) · Tactical Edge (DDIL) · Edge AI Fleet (Workers) · Capitol Hill (Congress) · Dept. of War (WarDept)
 - **Companion Evidence Protocol:** [TPTP v1.0.2](https://truthpipeline.com/tptp) (NIST FIPS 204 `ML-DSA-65` + `SHA-384`)
 - **Companion Transport Protocol:** [Q Weave v0.3.3](https://superstack.solutions/qweave) (Hybrid PQ WireGuard PSK Ratchet)
 
@@ -46,7 +47,7 @@ flowchart TD
 | **Gate 2: Ingest & Header** | Rename-spoofs, malicious `.pt`/`.pkl` RCE, `chat_template` prompt injection, broken quantization lineage | Streaming `SHA-256`/`SHA-384` + chunked Merkle; hard-blocks raw/ZIP pickle opcodes with zero deserialization; parses `GGUF v2/v3` & `safetensors` safely; checks `baseDigest → recipeDigest → outputDigest` |
 | **Gate 3: Governance** | Unvetted updates, single-person bypass | Real FIPS 204 `ML-DSA-65` officer co-signature (`3,309` bytes) + time-limited dual-approval break-glass waivers requiring 2 distinct keys |
 | **Gate 4: Runtime Admission** | Post-check bait-and-switch (TOCTOU) | Re-verifies exact `@sha384:` digest and `ML-DSA-65` co-signature AND enforces `mountMode === "ro"` |
-| **Gate 5: Cloud Egress** | Unobservable remote weights & PHI/PII leakage | Enforces BAA + Zero-Data-Retention allowlist, pins immutable snapshot IDs (rejects `:latest`), deterministically redacts SSN/MRN/DOB/Email/Phone/ID preflight |
+| **Gate 5: Cloud Egress** | Unobservable remote weights & PHI/PII leakage | Enforces BAA/FedRAMP + Zero-Data-Retention allowlist, pins domain-matched immutable snapshot IDs (`clinical-llm-2026-10-01`, `tactical-vlm-2026-11-15`, `edge-coder-2026-12-01`, `capitol-legis-2026-11-01`, `wardept-c2-2026-12-01`; rejects `:latest`), deterministically redacts SSN/MRN/DOB/Email/Phone/`PT`/`PAT`/`MISSION`/`GRID`/`CASE`/`UNIT`/`DODID` preflight |
 | **Audit Ledger** | Tampered compliance logs / air-gap verification | Exact **TPTP v1.0.2** wire format (`ANNOUNCE`, `VERIFY_REPORT`, `CHALLENGE`, `SEAL`) verified offline with `tptp-verify --trusted-keys` |
 
 ---

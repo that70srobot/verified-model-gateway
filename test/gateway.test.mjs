@@ -195,6 +195,29 @@ describe('verified-model-gateway security suite', () => {
     assert.ok(eg.redaction.totalRedactions >= 5);
     assert.ok(!eg.redaction.redactedText.includes('123-45-6789'));
     assert.ok(!eg.redaction.redactedText.includes('j.doe@example.org'));
+
+    const cap = evaluateCloudEgress({
+      provider: 'sovereign-cloud-baa',
+      modelVersion: 'capitol-legis-2026-11-01',
+      payloadText: 'Draft committee brief for constituent case CASE_774109 (DOB 1971-09-03, SSN 123-45-6789, contact staffer@committee.example or 202-555-0194).',
+    });
+    assert.equal(cap.ok, true);
+    assert.ok(!cap.redaction.redactedText.includes('CASE_774109'));
+    assert.ok(!cap.redaction.redactedText.includes('staffer@committee.example'));
+    assert.ok(!cap.redaction.redactedText.includes('202-555-0194'));
+
+    const war = evaluateCloudEgress({
+      provider: 'sovereign-cloud-baa',
+      modelVersion: 'wardept-c2-2026-12-01',
+      payloadText: 'Compile readiness brief for UNIT_441209 on sortie MISSION_908312 (GRID_338210, POC DODID_8841209, email ao@wardept.example, phone 703-555-0148).',
+    });
+    assert.equal(war.ok, true);
+    assert.ok(!war.redaction.redactedText.includes('UNIT_441209'));
+    assert.ok(!war.redaction.redactedText.includes('MISSION_908312'));
+    assert.ok(!war.redaction.redactedText.includes('GRID_338210'));
+    assert.ok(!war.redaction.redactedText.includes('DODID_8841209'));
+    assert.ok(!war.redaction.redactedText.includes('ao@wardept.example'));
+    assert.ok(!war.redaction.redactedText.includes('703-555-0148'));
   });
 
   it('8. HTTP server Acts 1–6 smoke test + offline cross-verify via tptp-verify --trusted-keys', async () => {
@@ -229,6 +252,26 @@ describe('verified-model-gateway security suite', () => {
       assert.equal((await post('/api/sandbox/act/5', { sessionId: sid, mode: 'admission-rw-toctou' })).data.report.verdict, 'DENIED_TOCTOU_RISK');
       assert.equal((await post('/api/sandbox/act/5', { sessionId: sid, mode: 'admission-ro-valid' })).data.report.verdict, 'ADMITTED_TO_RUNTIME');
       assert.equal((await post('/api/sandbox/act/5', { sessionId: sid, mode: 'egress-baa-redact' })).data.report.verdict, 'ALLOWED_REDACTED');
+
+      const capHttp = await post('/api/sandbox/act/5', {
+        sessionId: sid,
+        mode: 'egress-baa-redact',
+        domain: 'capitol',
+        payloadText: 'Case CASE_774109, staffer@committee.example, 202-555-0194, SSN 123-45-6789.',
+      });
+      assert.equal(capHttp.data.report.verdict, 'ALLOWED_REDACTED');
+      assert.equal(capHttp.data.report.details.modelVersion, 'capitol-legis-2026-11-01');
+      assert.ok(!capHttp.data.report.details.redactedPreview.includes('CASE_774109'));
+
+      const warHttp = await post('/api/sandbox/act/5', {
+        sessionId: sid,
+        mode: 'egress-baa-redact',
+        domain: 'wardept',
+        payloadText: 'UNIT_441209 MISSION_908312 GRID_338210 DODID_8841209 ao@wardept.example 703-555-0148.',
+      });
+      assert.equal(warHttp.data.report.verdict, 'ALLOWED_REDACTED');
+      assert.equal(warHttp.data.report.details.modelVersion, 'wardept-c2-2026-12-01');
+      assert.ok(!warHttp.data.report.details.redactedPreview.includes('DODID_8841209'));
 
       const tamper = await post('/api/sandbox/tamper-test', { sessionId: sid });
       assert.equal(tamper.data.tamperTest.tamperDetected, true);

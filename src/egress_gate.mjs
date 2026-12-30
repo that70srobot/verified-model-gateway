@@ -65,7 +65,13 @@ export const DEFAULT_BAA_REGISTRY = [
     provider: 'sovereign-cloud-baa',
     baaSigned: true,
     zeroDataRetention: true,
-    approvedSnapshots: ['clinical-llm-2026-10-01', 'tactical-vlm-2026-11-15', 'edge-coder-2026-12-01'],
+    approvedSnapshots: [
+      'clinical-llm-2026-10-01',
+      'tactical-vlm-2026-11-15',
+      'edge-coder-2026-12-01',
+      'capitol-legis-2026-11-01',
+      'wardept-c2-2026-12-01',
+    ],
   },
 ];
 
@@ -75,7 +81,7 @@ const REDACTION_RULES = [
   { type: 'DOB', re: /\bDOB[-:\s]?\d{4}-\d{2}-\d{2}\b/gi, replacement: '[REDACTED:DOB]' },
   { type: 'EMAIL', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, replacement: '[REDACTED:EMAIL]' },
   { type: 'PHONE', re: /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, replacement: '[REDACTED:PHONE]' },
-  { type: 'PATIENT_ID', re: /\b(?:PT|PAT|MISSION|GRID)[-_]\d{4,10}\b/gi, replacement: '[REDACTED:ID]' },
+  { type: 'SENSITIVE_ID', re: /\b(?:PT|PAT|MISSION|GRID|CASE|UNIT|DODID)[-_]\d{4,10}\b/gi, replacement: '[REDACTED:ID]' },
 ];
 
 export function redactSensitiveText(text) {
