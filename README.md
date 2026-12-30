@@ -1,4 +1,4 @@
-# ✈️ AI Root Port — `verified-model-gateway` (`v1.1.0`)
+# ✈️ AI Root Port — `verified-model-gateway` (`v1.1.1`)
 
 **LLM Search, Pre-Flight Checkoff List & TPTP `v1.0.2` Verified Model Pull**
 
@@ -12,7 +12,7 @@ Every decision is **deterministic (`0 LLM calls`)** and backed by **real NIST FI
 
 ## What AI Root Port Does
 
-1. **🔎 Search for LLM:** Search approved & restricted Ollama models (plus live local `OLLAMA_MODELS` manifests) and live Hugging Face Hub repos (`GGUF` / `safetensors` detection).
+1. **🔎 Search for LLM:** Search approved & restricted Ollama models (plus live local `OLLAMA_MODELS` manifests), **Amazon AI** (AWS Bedrock Nova/Titan + Hugging Face LFS-pinned `amazon/chronos-2` & `amazon/chronos-bolt-base`), and live Hugging Face Hub repos (`GGUF` / `safetensors` detection).
 2. **✅ Pre-Flight Checkoff List (5 Real Gates):**
    - Vendor & Provenance Policy (`0 LLM calls`)
    - Zero-Exec Binary & Format Safety (hard-blocks `.pt`/`.pkl` pickle RCE & poisoned `chat_template`; accepts optional real local file drop)

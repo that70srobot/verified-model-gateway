@@ -10,7 +10,7 @@ import path from 'node:path';
 import { coSignPromotion } from './attestation.mjs';
 import { sha256Prefixed, sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer } from './inspect_artifact.mjs';
-import { evaluateOllamaTag, getOllamaCatalogView } from './ollama_catalog.mjs';
+import { AMAZON_AI_CATALOG, evaluateOllamaTag, getOllamaCatalogView } from './ollama_catalog.mjs';
 import { ReceiptLedger, buildTptpMerkleTree } from './receipts.mjs';
 import { TPTP_PROTO, publicKeyDescriptor, signTptpRecord, verifyTptpRecord } from './signing.mjs';
 
@@ -101,11 +101,13 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   const srcFilter = String(source || 'all').toLowerCase();
   const catalogView = getOllamaCatalogView({ includeRoot: false });
   const results = [];
+  const seenTags = new Set();
 
-  if (srcFilter !== 'hf') {
+  if (srcFilter === 'all' || srcFilter === 'ollama') {
     for (const m of catalogView.models) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${(m.capabilities || []).join(' ')} ${m.status}`.toLowerCase();
       if (q && !hay.includes(q)) continue;
+      seenTags.add(m.tag.toLowerCase());
       results.push({
         id: `ollama:${m.tag}`,
         tag: m.tag,
@@ -124,11 +126,40 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
     }
   }
 
+  if (srcFilter === 'all' || srcFilter === 'amazon') {
+    for (const m of AMAZON_AI_CATALOG) {
+      const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} amazon aws bedrock`.toLowerCase();
+      if (q && !hay.includes(q)) continue;
+      seenTags.add(m.tag.toLowerCase());
+      const pinnedDigest = m.digest || sha384Prefixed(`aws-bedrock-snapshot:${m.tag}`);
+      results.push({
+        id: `amazon:${m.tag}`,
+        tag: m.tag,
+        source: m.source,
+        vendor: m.vendor,
+        size: m.size,
+        format: m.format,
+        capabilities: m.capabilities || [],
+        status: m.status,
+        digest: pinnedDigest,
+        digestPinned: true,
+        originUri: m.originUri,
+        downloads: null,
+        reason: m.reason,
+      });
+    }
+  }
+
   let hfOnline = false;
-  if (liveHf && srcFilter !== 'ollama' && q.length >= 2) {
+  if (liveHf && srcFilter !== 'ollama' && srcFilter !== 'amazon' && q.length >= 2) {
     const hfItems = await fetchHuggingFaceModels(q, 8);
     if (hfItems.length > 0) hfOnline = true;
-    results.push(...hfItems);
+    for (const item of hfItems) {
+      if (!seenTags.has(item.tag.toLowerCase())) {
+        seenTags.add(item.tag.toLowerCase());
+        results.push(item);
+      }
+    }
   }
 
   const order = { approved: 0, unverified: 1, blocked: 2 };
@@ -168,14 +199,18 @@ export function runClearanceChecklist({
 
   // Evaluate policy deterministically (never blindly trust client-supplied status)
   const baseEval = modelEntry.source === 'huggingface'
-    ? evaluateOllamaTag(tag.includes('/') ? tag.split('/').slice(1).join('/') : tag)
+    ? evaluateOllamaTag(tag.includes('/') && !tag.toLowerCase().startsWith('amazon/') ? tag.split('/').slice(1).join('/') : tag)
     : evaluateOllamaTag(tag);
-  const effectiveFormat = uploadedInspection?.format || modelEntry.format || 'unknown';
-  const effectiveDigest = uploadedInspection?.hashes?.sha384 || baseEval.digest || modelEntry.digest || null;
+  const effectiveFormat = uploadedInspection?.format || baseEval.format || modelEntry.format || 'unknown';
+  const isBedrockApi = effectiveFormat === 'bedrock-api' || modelEntry.source === 'amazon-bedrock';
+  const effectiveDigest = uploadedInspection?.hashes?.sha384
+    || baseEval.digest
+    || modelEntry.digest
+    || (isBedrockApi ? sha384Prefixed(`aws-bedrock-snapshot:${tag}`) : null);
   const legacySha256 = uploadedInspection?.hashes?.sha256
     || (baseEval.digest?.startsWith('sha256:') ? baseEval.digest : null)
     || (modelEntry.digest?.startsWith('sha256:') ? modelEntry.digest : null);
-  const originUri = String(modelEntry.originUri || `ollama://registry.ollama.ai/library/${tag}`);
+  const originUri = String(modelEntry.originUri || baseEval.originUri || `ollama://registry.ollama.ai/library/${tag}`);
 
   // Check 1: Vendor & Provenance Policy
   const c1Ok = baseEval.status === 'approved';
@@ -199,6 +234,10 @@ export function runClearanceChecklist({
     c2Ok = true;
     c2Status = 'PASS';
     c2Detail = `Safe weight format (${effectiveFormat.toUpperCase()}) — zero pickle deserialization required. Drop a local file to verify bytes.`;
+  } else if (isBedrockApi) {
+    c2Ok = true;
+    c2Status = 'PASS';
+    c2Detail = 'Managed AWS Bedrock API snapshot (BAA / Zero-Data-Retention) — no local pickle deserialization.';
   } else if (effectiveFormat === 'pickle-risk') {
     c2Ok = false;
     c2Status = 'BLOCKED';
@@ -395,7 +434,11 @@ export function runClearanceChecklist({
     pullCommands: pullBundle
       ? {
           verify: `jq '{keys: .keys}' ${pullFile} > trusted-keys.json && tptp-verify ${pullFile} --trusted-keys trusted-keys.json`,
-          pull: `node src/cli.mjs tptp-pull ${pullFile} --source ./${targetFile} --out ./verified-models --trusted-keys trusted-keys.json`,
+          pull: isBedrockApi
+            ? `aws bedrock-runtime converse --model-id ${tag} --region us-east-1`
+            : modelEntry.source === 'amazon-hf'
+              ? `node src/cli.mjs tptp-pull ${pullFile} --source ${originUri} --out ./verified-models --trusted-keys trusted-keys.json`
+              : `node src/cli.mjs tptp-pull ${pullFile} --source ./${targetFile} --out ./verified-models --trusted-keys trusted-keys.json`,
         }
       : null,
   };

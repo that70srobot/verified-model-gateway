@@ -214,7 +214,7 @@ export function createGatewayServer() {
           ok: true,
           brand: 'AI Root Port',
           service: 'verified-model-gateway',
-          version: '1.1.0',
+          version: '1.1.1',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,

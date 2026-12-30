@@ -429,6 +429,43 @@ describe('verified-model-gateway security suite', () => {
       } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
       }
+
+      // Amazon AI search + Bedrock & Chronos clearance + aws-bedrock-baa egress
+      const amz = await (await fetch(`${base}/api/llms/search?source=amazon`)).json();
+      assert.equal(amz.ok, true);
+      assert.ok(amz.models.some((m) => m.tag === 'amazon/chronos-2' && m.digestPinned));
+      assert.ok(amz.models.some((m) => m.tag === 'amazon.nova-pro-v1:0' && m.source === 'amazon-bedrock'));
+
+      const chronosClear = await (await fetch(`${base}/api/airport/clearance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          model: { tag: 'amazon/chronos-2', source: 'amazon-hf', format: 'safetensors' },
+        }),
+      })).json();
+      assert.equal(chronosClear.clearance.cleared, true);
+      assert.equal(chronosClear.clearance.checklist.filter((c) => c.ok).length, 5);
+
+      const novaClear = await (await fetch(`${base}/api/airport/clearance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          model: { tag: 'amazon.nova-pro-v1:0', source: 'amazon-bedrock', format: 'bedrock-api' },
+        }),
+      })).json();
+      assert.equal(novaClear.clearance.cleared, true);
+      assert.equal(novaClear.clearance.checklist.filter((c) => c.ok).length, 5);
+      assert.match(novaClear.clearance.pullCommands.pull, /bedrock-runtime/);
+
+      const bedrockEg = evaluateCloudEgress({
+        provider: 'aws-bedrock-baa',
+        modelVersion: 'amazon.nova-pro-v1:0',
+        payloadText: 'Summary for CASE_774109, SSN 123-45-6789.',
+      });
+      assert.equal(bedrockEg.ok, true);
+      assert.ok(!bedrockEg.redaction.redactedText.includes('123-45-6789'));
     } finally {
       server.close();
     }

@@ -73,6 +73,17 @@ export const DEFAULT_BAA_REGISTRY = [
       'wardept-c2-2026-12-01',
     ],
   },
+  {
+    provider: 'aws-bedrock-baa',
+    baaSigned: true,
+    zeroDataRetention: true,
+    approvedSnapshots: [
+      'amazon.nova-pro-v1:0',
+      'amazon.nova-lite-v1:0',
+      'amazon.nova-micro-v1:0',
+      'amazon.titan-embed-text-v2:0',
+    ],
+  },
 ];
 
 const REDACTION_RULES = [

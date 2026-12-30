@@ -323,13 +323,14 @@
         <span class="badge info" id="resultCountBadge">LOADING…</span>
       </div>
       <div class="search-row">
-        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama or Hugging Face (e.g. gemma4, granite, mistral, llama)…" />
+        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama, Amazon AI, or Hugging Face (e.g. gemma4, nova, chronos, granite)…" />
         <button class="btn primary" id="searchBtn" type="button">Search</button>
       </div>
       <div class="filters" id="filterChips">
         <button class="chip active" data-filter="all" type="button">All</button>
         <button class="chip" data-filter="approved" type="button">Approved</button>
         <button class="chip" data-filter="ollama" type="button">Ollama</button>
+        <button class="chip" data-filter="amazon" type="button">Amazon AI</button>
         <button class="chip" data-filter="hf" type="button">Hugging Face</button>
         <button class="chip" data-filter="blocked" type="button">Blocked</button>
       </div>
@@ -396,7 +397,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>v1.1.0</code>)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>v1.1.1</code>)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
     <span>·</span>
@@ -477,7 +478,7 @@
 
   async function runSearch() {
     const q = document.getElementById('searchInput').value.trim();
-    const src = (state.filter === 'ollama' || state.filter === 'hf') ? state.filter : 'all';
+    const src = (state.filter === 'ollama' || state.filter === 'amazon' || state.filter === 'hf') ? state.filter : 'all';
     document.getElementById('resultCountBadge').textContent = 'SEARCHING…';
     const data = await api(`/llms/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}`);
     state.models = data.models || [];
@@ -494,6 +495,7 @@
     if (state.filter === 'approved') items = items.filter((m) => m.status === 'approved');
     else if (state.filter === 'blocked') items = items.filter((m) => m.status === 'blocked');
     else if (state.filter === 'ollama') items = items.filter((m) => m.source.startsWith('ollama'));
+    else if (state.filter === 'amazon') items = items.filter((m) => m.source.startsWith('amazon'));
     else if (state.filter === 'hf') items = items.filter((m) => m.source === 'huggingface');
 
     document.getElementById('resultCountBadge').textContent = `${items.length} MODEL${items.length === 1 ? '' : 'S'}`;
@@ -506,7 +508,15 @@
     el.innerHTML = items.map((m, idx) => {
       const sel = state.selected && state.selected.id === m.id;
       const cls = m.status === 'approved' ? 'ok' : m.status === 'blocked' ? 'bad' : 'warn';
-      const srcLabel = m.source === 'ollama-host' ? 'Ollama (local)' : m.source === 'ollama-catalog' ? 'Ollama' : 'HF Hub';
+      const srcLabel = m.source === 'ollama-host'
+        ? 'Ollama (local)'
+        : m.source === 'ollama-catalog'
+          ? 'Ollama'
+          : m.source === 'amazon-bedrock'
+            ? 'Amazon Bedrock'
+            : m.source === 'amazon-hf'
+              ? 'Amazon AI (HF)'
+              : 'HF Hub';
       const dlTxt = m.downloads ? ` · ${m.downloads.toLocaleString()} dl` : '';
       return `<button type="button" class="model-item ${m.status === 'blocked' ? 'blocked-row' : ''} ${sel ? 'selected' : ''}" data-mid="${esc(m.id)}">
         <div class="m-top">

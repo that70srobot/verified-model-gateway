@@ -144,6 +144,93 @@ export const APPROVED_OLLAMA_CATALOG = Object.freeze([
   },
 ]);
 
+export const AMAZON_AI_CATALOG = Object.freeze([
+  {
+    tag: 'amazon/chronos-2',
+    vendor: 'Amazon (AWS)',
+    family: 'amazon-ai',
+    source: 'amazon-hf',
+    format: 'safetensors',
+    size: '478 MB',
+    capabilities: ['forecasting', 'foundation'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:ddcda3c7508bf2528087723e98a20707cc04b7f370ae275a9fd88078ddba4f42',
+    originUri: 'https://huggingface.co/amazon/chronos-2/resolve/main/model.safetensors',
+    reason: 'Approved Amazon AI open-weight safetensors model; real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'amazon/chronos-bolt-base',
+    vendor: 'Amazon (AWS)',
+    family: 'amazon-ai',
+    source: 'amazon-hf',
+    format: 'safetensors',
+    size: '821 MB',
+    capabilities: ['forecasting'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:31f875483a3215bc6880a0837ea608a13ce55f88ad90538c3cdd0b29aeb60b36',
+    originUri: 'https://huggingface.co/amazon/chronos-bolt-base/resolve/main/model.safetensors',
+    reason: 'Approved Amazon AI open-weight safetensors model; real Hugging Face LFS sha256 digest pinned.',
+  },
+  {
+    tag: 'amazon.nova-pro-v1:0',
+    vendor: 'Amazon (AWS)',
+    family: 'amazon-ai',
+    source: 'amazon-bedrock',
+    format: 'bedrock-api',
+    size: 'Managed API',
+    capabilities: ['chat', 'code', 'vision'],
+    license: 'aws-bedrock-baa',
+    status: 'approved',
+    digest: null,
+    originUri: 'bedrock://us-east-1/amazon.nova-pro-v1:0',
+    reason: 'Approved AWS Bedrock Nova Pro immutable snapshot (BAA / Zero-Data-Retention endpoint).',
+  },
+  {
+    tag: 'amazon.nova-lite-v1:0',
+    vendor: 'Amazon (AWS)',
+    family: 'amazon-ai',
+    source: 'amazon-bedrock',
+    format: 'bedrock-api',
+    size: 'Managed API',
+    capabilities: ['chat', 'vision'],
+    license: 'aws-bedrock-baa',
+    status: 'approved',
+    digest: null,
+    originUri: 'bedrock://us-east-1/amazon.nova-lite-v1:0',
+    reason: 'Approved AWS Bedrock Nova Lite immutable snapshot (BAA / Zero-Data-Retention endpoint).',
+  },
+  {
+    tag: 'amazon.nova-micro-v1:0',
+    vendor: 'Amazon (AWS)',
+    family: 'amazon-ai',
+    source: 'amazon-bedrock',
+    format: 'bedrock-api',
+    size: 'Managed API',
+    capabilities: ['chat'],
+    license: 'aws-bedrock-baa',
+    status: 'approved',
+    digest: null,
+    originUri: 'bedrock://us-east-1/amazon.nova-micro-v1:0',
+    reason: 'Approved AWS Bedrock Nova Micro immutable snapshot (BAA / Zero-Data-Retention endpoint).',
+  },
+  {
+    tag: 'amazon.titan-embed-text-v2:0',
+    vendor: 'Amazon (AWS)',
+    family: 'amazon-ai',
+    source: 'amazon-bedrock',
+    format: 'bedrock-api',
+    size: 'Managed API',
+    capabilities: ['embedding'],
+    license: 'aws-bedrock-baa',
+    status: 'approved',
+    digest: null,
+    originUri: 'bedrock://us-east-1/amazon.titan-embed-text-v2:0',
+    reason: 'Approved AWS Bedrock Titan Embeddings v2 immutable snapshot (BAA / Zero-Data-Retention endpoint).',
+  },
+]);
+
 const FAMILY_RULES = [
   { prefix: ['gemma', 'google/gemma'], status: 'approved', vendor: 'Google', family: 'gemma', reason: 'Matches approved Google Gemma baseline family.' },
   { prefix: ['embeddinggemma'], status: 'approved', vendor: 'Google', family: 'embeddinggemma', reason: 'Matches approved EmbeddingGemma baseline family.' },
@@ -152,6 +239,7 @@ const FAMILY_RULES = [
   { prefix: ['granite', 'ibm/granite'], status: 'approved', vendor: 'IBM', family: 'granite', reason: 'Matches approved IBM Granite baseline family.' },
   { prefix: ['nemotron', 'nvidia/nemotron'], status: 'approved', vendor: 'NVIDIA', family: 'nemotron', reason: 'Matches approved NVIDIA Nemotron baseline family.' },
   { prefix: ['command-r', 'cohere/command'], status: 'approved', vendor: 'Cohere', family: 'command-r', reason: 'Matches approved Cohere Command-R baseline family.' },
+  { prefix: ['amazon/', 'amazon.nova', 'amazon.titan', 'chronos', 'nova-', 'titan-'], status: 'approved', vendor: 'Amazon (AWS)', family: 'amazon-ai', reason: 'Matches approved Amazon AI / AWS Bedrock baseline family.' },
   { prefix: ['qwen', 'qwq', 'alibaba/'], status: 'blocked', vendor: 'Alibaba (Qwen)', family: 'qwen', reason: 'Blocked under operator provenance policy (restricted vendor family).' },
   { prefix: ['deepseek'], status: 'blocked', vendor: 'DeepSeek', family: 'deepseek', reason: 'Blocked under operator provenance policy (restricted vendor family).' },
 ];
@@ -183,7 +271,8 @@ export function evaluateOllamaTag(rawTag, { catalog = APPROVED_OLLAMA_CATALOG, l
   }
 
   const localMatch = localManifests.find((m) => normalizeTag(m.tag) === norm);
-  const exact = catalog.find((e) => normalizeTag(e.tag) === norm);
+  const exact = catalog.find((e) => normalizeTag(e.tag) === norm)
+    || AMAZON_AI_CATALOG.find((e) => normalizeTag(e.tag) === norm);
   if (exact) {
     const digest = localMatch?.digest || exact.digest || null;
     const isLatestUnpinned = norm.endsWith(':latest') && !digest;
@@ -197,7 +286,9 @@ export function evaluateOllamaTag(rawTag, { catalog = APPROVED_OLLAMA_CATALOG, l
       license: exact.license,
       capabilities: exact.capabilities,
       digest,
-      source: localMatch ? 'host-live' : 'signed-catalog',
+      format: exact.format || 'gguf',
+      originUri: exact.originUri || null,
+      source: localMatch ? 'host-live' : (exact.source || 'signed-catalog'),
       digestPinned: Boolean(digest),
       warning: isLatestUnpinned ? 'Tag uses mutable :latest without a pinned digest.' : null,
       reason: exact.reason,
