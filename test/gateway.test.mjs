@@ -18,12 +18,13 @@ import { evaluateCloudEgress, verifyRuntimeAdmission } from '../src/egress_gate.
 import { hashBuffer, resolveOciDigest } from '../src/hash_stream.mjs';
 import { inspectArtifactBuffer } from '../src/inspect_artifact.mjs';
 import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from '../src/mcp_pin.mjs';
+import { isMindMeldCompatible } from '../src/mindmeld.mjs';
 import { evaluateOllamaTag, getOllamaCatalogView } from '../src/ollama_catalog.mjs';
 import { ReceiptLedger } from '../src/receipts.mjs';
 import { buildSandboxFixtures } from '../src/sandbox_fixtures.mjs';
 import { createGatewayServer } from '../src/server.mjs';
 import { generateMlDsa65KeyPair, publicKeyDescriptor } from '../src/signing.mjs';
-import { pullVerifiedModel } from '../src/tptp_pull.mjs';
+import { evaluateHfRepo, pullVerifiedModel } from '../src/tptp_pull.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TPTP_VERIFY_BIN = path.resolve(__dirname, '../../tptp-protocol/bin/tptp-verify.mjs');
@@ -648,6 +649,83 @@ describe('verified-model-gateway security suite', () => {
       });
       assert.equal(oaiEg.ok, true);
       assert.ok(!oaiEg.redaction.redactedText.includes('123-45-6789'));
+    } finally {
+      server.close();
+    }
+  });
+
+  it('12. UX/security audit fixes: HF vendor trust, word-boundary match, MindMeld compatibility & clean payment copy', async () => {
+    // Community HF repos must never inherit vendor approval from repo name
+    for (const communityRepo of [
+      'John6666/nova-furry-xl-il-v120-sdxl',
+      'cybersectony/phishing-email-detection-distilbert_v2.4.1',
+      'mradermacher/Mistral-Nemo-2407-12B-Claude-Uncensored-GGUF',
+      'ego-ai/gemma-custom',
+    ]) {
+      const trust = evaluateHfRepo(communityRepo, 'safetensors');
+      assert.equal(trust.status, 'unverified', `Expected ${communityRepo} to be unverified`);
+      assert.equal(trust.official, false);
+    }
+    assert.equal(evaluateHfRepo('google/gemma-3-12b-it', 'safetensors').status, 'approved');
+    assert.equal(evaluateHfRepo('Qwen/Qwen2.5-7B', 'safetensors').status, 'blocked');
+    assert.equal(evaluateHfRepo('mradermacher/some-deepseek-finetune', 'gguf').status, 'blocked');
+
+    // Family prefix must match token boundary ("phi" must not match "phishing")
+    assert.equal(evaluateOllamaTag('phishing-detector:latest').status, 'unverified');
+    assert.equal(evaluateOllamaTag('phi4:latest').status, 'approved');
+
+    // MindMeld compatibility helper
+    assert.equal(isMindMeldCompatible({ format: 'gguf', capabilities: ['chat'] }), true);
+    assert.equal(isMindMeldCompatible({ format: 'bedrock-api', capabilities: ['chat'] }), false);
+    assert.equal(isMindMeldCompatible({ format: 'safetensors', capabilities: ['embedding'] }), false);
+    assert.equal(isMindMeldCompatible({ format: 'safetensors', capabilities: ['audio'] }), false);
+    assert.equal(isMindMeldCompatible({ format: 'safetensors', capabilities: ['forecasting'] }), false);
+
+    const server = createGatewayServer();
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const cfg = await (await fetch(`${base}/api/mindmeld/config`)).json();
+      const baseTags = new Set(cfg.approvedBases.map((m) => m.tag));
+      assert.ok(baseTags.size >= 12);
+      for (const excluded of [
+        'amazon.nova-pro-v1:0',
+        'anthropic.claude-sonnet-4-5-20250929',
+        'openai.gpt-4.1-2025-04-14',
+        'embeddinggemma:latest',
+        'openai/whisper-large-v3',
+        'amazon/chronos-2',
+      ]) {
+        assert.equal(baseTags.has(excluded), false, `Expected ${excluded} to be excluded from MindMeld bases`);
+      }
+
+      const sess = await (await fetch(`${base}/api/sandbox/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+      const sid = sess.session.sessionId;
+
+      // Reject non-local managed API base for MindMeld Modelfile
+      const apiBaseRes = await fetch(`${base}/api/mindmeld/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sid, name: 'bad-api-base', baseModel: 'amazon.nova-pro-v1:0' }),
+      });
+      assert.equal(apiBaseRes.status, 400);
+
+      // Payment copy must never leak internal env var name
+      const okRes = await fetch(`${base}/api/mindmeld/order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          name: 'clean-copy-v1',
+          baseModel: 'gemma4:12b',
+          personaPrompt: 'Concise verified assistant.',
+        }),
+      });
+      const okJson = await okRes.json();
+      assert.equal(okRes.status, 201);
+      assert.ok(!String(okJson.checkout.note || '').includes('STRIPE_SECRET_KEY'));
+      assert.match(okJson.checkout.note, /Preview mode/i);
     } finally {
       server.close();
     }

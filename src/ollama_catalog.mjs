@@ -608,7 +608,7 @@ const FAMILY_RULES = [
   { prefix: ['nemotron', 'nvidia/', 'nvidia_'], status: 'approved', vendor: 'NVIDIA', family: 'nemotron', reason: 'Matches approved NVIDIA Nemotron baseline family.' },
   { prefix: ['anthropic', 'claude'], status: 'approved', vendor: 'Anthropic', family: 'anthropic', reason: 'Matches approved Anthropic Claude BAA/ZDR baseline family.' },
   { prefix: ['hermes', 'nous-hermes', 'nousresearch/'], status: 'approved', vendor: 'Nous Research', family: 'hermes', reason: 'Matches approved Nous Research Hermes open-weight family.' },
-  { prefix: ['openai', 'gpt-oss', 'gpt-4', 'gpt-5', 'o3', 'o4-', 'whisper'], status: 'approved', vendor: 'OpenAI', family: 'openai', reason: 'Matches approved OpenAI open-weight / BAA-ZDR baseline family.' },
+  { prefix: ['openai', 'gpt-oss', 'gpt-4o', 'gpt-4', 'gpt-5', 'o3', 'o4-', 'whisper'], status: 'approved', vendor: 'OpenAI', family: 'openai', reason: 'Matches approved OpenAI open-weight / BAA-ZDR baseline family.' },
   { prefix: ['command-r', 'cohere/command'], status: 'approved', vendor: 'Cohere', family: 'command-r', reason: 'Matches approved Cohere Command-R baseline family.' },
   { prefix: ['amazon/', 'amazon.nova', 'amazon.titan', 'chronos', 'nova-', 'titan-'], status: 'approved', vendor: 'Amazon (AWS)', family: 'amazon-ai', reason: 'Matches approved Amazon AI / AWS Bedrock baseline family.' },
   { prefix: ['phi', 'microsoft/', 'azure.', 'orca'], status: 'approved', vendor: 'Microsoft', family: 'microsoft-ai', reason: 'Matches approved Microsoft Phi / Azure AI baseline family.' },
@@ -626,6 +626,17 @@ function formatBytes(bytes) {
 
 function normalizeTag(raw) {
   return String(raw || '').trim().toLowerCase();
+}
+
+/**
+ * Family prefix must end at a token boundary so "phi" matches "phi4" / "phi-4"
+ * but never "phishing-detector"; prefixes ending in a separator match as-is.
+ */
+function familyPrefixMatch(str, prefix) {
+  if (!str.startsWith(prefix)) return false;
+  if (str.length === prefix.length) return true;
+  if (/[\/\-._:]$/.test(prefix)) return true;
+  return !/[a-z]/.test(str[prefix.length]);
 }
 
 function alternativesFor(catalog) {
@@ -675,7 +686,7 @@ export function evaluateOllamaTag(rawTag, { catalog = APPROVED_OLLAMA_CATALOG, l
   }
 
   const baseName = norm.split(':')[0];
-  const rule = FAMILY_RULES.find((r) => r.prefix.some((p) => baseName.startsWith(p) || norm.startsWith(p)));
+  const rule = FAMILY_RULES.find((r) => r.prefix.some((p) => familyPrefixMatch(baseName, p) || familyPrefixMatch(norm, p)));
   if (rule) {
     const digest = localMatch?.digest || null;
     return {

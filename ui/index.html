@@ -127,7 +127,24 @@
     /* Main Workspace */
     .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 20px 18px 40px; }
     .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; align-items: start; }
-    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 920px) {
+      .grid { grid-template-columns: 1fr; }
+      .model-list { max-height: 320px; }
+    }
+    @media (max-width: 560px) {
+      .spec-pill { display: none; }
+      .topbar { padding: calc(8px + var(--safe-top)) 12px 8px; }
+      .wrap { padding: 12px 10px 32px; }
+      .card { padding: 14px 14px; }
+    }
+    .hero-line { font-size: 13.5px; color: #1e293b; margin: 0 2px 14px; line-height: 1.45; }
+    .hero-line strong { color: #000; }
+    .search-spinner {
+      display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid #a6c3dc; border-top-color: #0f2942; animation: spin 0.8s linear infinite;
+      vertical-align: -2px; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
@@ -247,23 +264,34 @@
     .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px; margin-top: 8px; }
     .kv { background: rgba(255,255,255,0.75); border: 1px solid rgba(120,102,80,0.22); border-radius: 8px; padding: 6px 9px; }
     .kv .k { font: 800 9.5px var(--mono); color: #475569; text-transform: uppercase; }
-    .kv .v { font: 700 11px var(--mono); color: #0f172a; word-break: break-all; margin-top: 1px; }
+    .kv .v { font: 700 11px var(--mono); color: #0f172a; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .cmd-box {
       margin-top: 8px; background: #fdfaf5; border: 1px solid #cbbda7; border-radius: 8px;
-      padding: 8px 10px; font: 11px/1.48 var(--mono); color: #0f172a; word-break: break-all;
-      position: relative;
+      overflow: hidden;
+    }
+    .cmd-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 8px 5px 10px; background: #f2eadf; border-bottom: 1px solid #e2d6c4;
+      font: 700 11px var(--sans); color: #1e293b;
+    }
+    .cmd-code {
+      margin: 0; padding: 8px 10px; font: 11px/1.5 var(--mono); color: #0f172a;
+      white-space: pre; overflow-x: auto; max-height: none;
     }
     .copy-mini {
-      float: right; cursor: pointer; font: 700 10px var(--sans); padding: 2px 7px;
+      cursor: pointer; font: 700 10.5px var(--sans); padding: 2px 9px; flex-shrink: 0;
       border-radius: 6px; border: 1px solid #b2cbe0; background: #e7f2fb; color: #0f2942;
-      margin-left: 6px;
     }
+    .copy-mini.copied { background: #d6e9df; border-color: #9ec5b2; color: #113b2d; }
 
     details.drawer {
       margin-top: 10px; border: 1px solid #cbbda7; border-radius: 9px; background: #f5efe4;
     }
-    details.drawer summary { cursor: pointer; padding: 7px 11px; font: 700 11.5px var(--mono); color: #0f2942; user-select: none; }
+    details.drawer summary { cursor: pointer; padding: 7px 11px; font: 700 11.5px var(--mono); color: #0f2942; user-select: none; list-style: none; }
+    details.drawer summary::-webkit-details-marker { display: none; }
+    details.drawer summary::before { content: '▸ '; }
+    details.drawer[open] summary::before { content: '▾ '; }
     details.drawer .drawer-body { padding: 10px; border-top: 1px solid #d9ccb9; background: #faf6ef; border-radius: 0 0 9px 9px; overflow-x: auto; }
     pre { font: 11px/1.45 var(--mono); color: #0f172a; white-space: pre-wrap; max-height: 220px; overflow: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; }
@@ -295,13 +323,25 @@
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 90;
       background: rgba(15, 29, 46, 0.45); backdrop-filter: blur(4px);
-      display: none; align-items: center; justify-content: center; padding: 16px;
+      display: none; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto;
     }
     .modal-backdrop.open { display: flex; }
     .modal-card {
-      width: 100%; max-width: 600px; max-height: 92vh; overflow-y: auto;
+      width: 100%; max-width: 600px; margin: auto 0;
       background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
       padding: 20px 22px; box-shadow: 0 22px 48px rgba(12, 26, 44, 0.36);
+    }
+    .modal-head { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin-bottom: 10px; }
+    .modal-head h2 { flex: 1; min-width: 0; font-size: 17px; font-weight: 900; }
+    .modal-head .modal-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .mm-notice {
+      font-size: 12px; color: #523b18; background: #fbf5e8; border: 1px solid #d8cab7;
+      border-radius: 9px; padding: 7px 10px; margin: 10px 0 0;
+    }
+    @media (max-width: 560px) {
+      .modal-backdrop { padding: 8px; }
+      .modal-card { padding: 14px 14px; border-radius: 14px; }
+      .modal-head h2 { font-size: 15px; }
     }
     .mm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     @media (max-width: 560px) { .mm-grid { grid-template-columns: 1fr; } }
@@ -343,6 +383,7 @@
 </header>
 
 <main class="wrap">
+  <p class="hero-line"><strong>Verify where an AI model came from before you run it.</strong> Search a model, run the 5-step checkoff, and download a tamper-evident, offline-verifiable pull receipt.</p>
   <div class="grid">
     <!-- Left Column: Search for LLM -->
     <section class="card">
@@ -351,7 +392,7 @@
         <span class="badge info" id="resultCountBadge">LOADING…</span>
       </div>
       <div class="search-row">
-        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama, OpenAI, Anthropic, NVIDIA, Hermes, Meta, Microsoft, Amazon, HF…" />
+        <input class="search-input" id="searchInput" type="search" placeholder="Search models, vendors, or HF repos…" />
         <button class="btn primary" id="searchBtn" type="button">Search</button>
       </div>
       <div class="filters" id="filterChips">
@@ -375,7 +416,7 @@
 
     <!-- Right Column: Pre-Flight Checkoff List + TPTP Model Pull -->
     <div>
-      <section class="card">
+      <section class="card" id="checkoffCard">
         <div class="card-head">
           <h2>✅ Pre-Flight Checkoff List</h2>
           <span class="badge" id="checkStatusBadge">SELECT LLM</span>
@@ -413,7 +454,7 @@
         <div id="tamperOut"></div>
 
         <details class="drawer" id="receiptDrawer">
-          <summary id="receiptSummary">▸ Signed TPTP Receipts (0)</summary>
+          <summary id="receiptSummary">Signed TPTP Receipts (0)</summary>
           <div class="drawer-body">
             <table>
               <thead><tr><th>#</th><th>Verb / Result</th><th>Signer</th><th>Record ID</th></tr></thead>
@@ -423,7 +464,7 @@
         </details>
 
         <details class="drawer" id="auditorDrawer" style="display:none;">
-          <summary>▸ Auditor JSON (Clearance Proof)</summary>
+          <summary>Auditor JSON (Clearance Proof)</summary>
           <div class="drawer-body"><pre id="auditorJson"></pre></div>
         </details>
       </section>
@@ -431,7 +472,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>v1.2.2</code>)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>v1.2.3</code>)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
     <span>·</span>
@@ -444,11 +485,11 @@
 <!-- Custom Order MindMeld Creator ($9.99) -->
 <div class="modal-backdrop" id="mindMeldModal" role="dialog" aria-modal="true" aria-labelledby="mmTitle">
   <div class="modal-card">
-    <div class="card-head">
-      <h2 id="mmTitle" style="font-size:18px;">🧠 Custom Order MindMeld Creator</h2>
-      <div style="display:flex;align-items:center;gap:8px;">
+    <div class="modal-head">
+      <h2 id="mmTitle">🧠 Custom MindMeld Creator</h2>
+      <div class="modal-actions">
         <span class="mm-price">$9.99</span>
-        <button class="top-btn" id="closeMindMeldBtn" type="button" style="height:28px;padding:0 10px;">✕</button>
+        <button class="top-btn" id="closeMindMeldBtn" type="button" aria-label="Close" style="height:28px;padding:0 10px;">✕</button>
       </div>
     </div>
     <p style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px;">
@@ -469,7 +510,7 @@
     </div>
     <div class="mm-grid">
       <div class="mm-field">
-        <label for="mmBase">Primary Approved Base LLM</label>
+        <label for="mmBase">Base Model (local chat models)</label>
         <select id="mmBase"></select>
       </div>
       <div class="mm-field">
@@ -505,8 +546,9 @@
       <label for="mmEmail">Receipt Email (Optional)</label>
       <input id="mmEmail" type="email" placeholder="you@example.com" />
     </div>
-    <div style="margin-top:14px;">
-      <button class="btn primary full" id="mmSubmitBtn" type="button">🧠 Create &amp; Seal MindMeld — $9.99</button>
+    <div class="mm-notice" id="mmPaymentNotice">Checking payment status…</div>
+    <div style="margin-top:12px;">
+      <button class="btn primary full" id="mmSubmitBtn" type="button">🧠 Create &amp; Seal MindMeld</button>
     </div>
     <div id="mmResult" style="margin-top:12px;"></div>
   </div>
@@ -581,16 +623,36 @@
     await refreshLedger();
   }
 
+  let searchAbort = null;
+
   async function runSearch() {
+    if (searchAbort) searchAbort.abort();
+    const controller = new AbortController();
+    searchAbort = controller;
+
     const q = document.getElementById('searchInput').value.trim();
     const src = ['ollama', 'openai', 'anthropic', 'nvidia', 'hermes', 'meta', 'microsoft', 'amazon', 'hf'].includes(state.filter) ? state.filter : 'all';
+    const searchBtn = document.getElementById('searchBtn');
+    const listEl = document.getElementById('modelList');
     document.getElementById('resultCountBadge').textContent = 'SEARCHING…';
-    const data = await api(`/llms/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}`);
-    state.models = data.models || [];
-    renderModelList();
-    if (!state.selected && state.models.length) {
-      const preferred = state.models.find((m) => m.status === 'approved' && m.digestPinned) || state.models[0];
-      selectModel(preferred);
+    searchBtn.disabled = true;
+    listEl.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:12px;"><span class="search-spinner"></span>Searching models…</div>`;
+
+    try {
+      const data = await api(`/llms/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}`, { signal: controller.signal });
+      if (controller !== searchAbort) return;
+      state.models = data.models || [];
+      renderModelList();
+      if (!state.selected && state.models.length) {
+        const preferred = state.models.find((m) => m.status === 'approved' && m.digestPinned) || state.models[0];
+        selectModel(preferred, false);
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      document.getElementById('resultCountBadge').textContent = 'ERROR';
+      listEl.innerHTML = `<div style="font-size:13px;color:#5c192a;padding:12px;">Search failed: ${esc(err.message)}</div>`;
+    } finally {
+      if (controller === searchAbort) searchBtn.disabled = false;
     }
   }
 
@@ -612,7 +674,13 @@
     document.getElementById('resultCountBadge').textContent = `${items.length} MODEL${items.length === 1 ? '' : 'S'}`;
 
     if (!items.length) {
-      el.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:12px;">No matching LLMs found. Try searching <code>gemma</code>, <code>granite</code>, <code>mistral</code>, or <code>llama</code>.</div>`;
+      const q = document.getElementById('searchInput').value.trim();
+      const emptyMsg = q
+        ? `No models match <code>${esc(q)}</code> under <strong>${esc(state.filter)}</strong>. Clear the filter or try another term.`
+        : state.filter === 'hf'
+          ? `Could not load Hugging Face models right now. Try searching a model name.`
+          : `No models found under the <strong>${esc(state.filter)}</strong> filter.`;
+      el.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:12px;">${emptyMsg}</div>`;
       return;
     }
 
@@ -658,23 +726,51 @@
     el.querySelectorAll('[data-mid]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const found = state.models.find((m) => m.id === btn.dataset.mid);
-        if (found) selectModel(found);
+        if (found) selectModel(found, true);
       });
     });
   }
 
-  function selectModel(model) {
+  function selectModel(model, userClick = false) {
     state.selected = model;
     state.lastClearance = null;
     document.getElementById('selTag').textContent = model.tag;
     document.getElementById('selSub').textContent = `${model.vendor} · ${model.format.toUpperCase()} · ${model.originUri}`;
-    document.getElementById('runCheckBtn').disabled = false;
-    document.getElementById('checkStatusBadge').className = 'badge info';
-    document.getElementById('checkStatusBadge').textContent = 'READY';
+    const btn = document.getElementById('runCheckBtn');
+    const badge = document.getElementById('checkStatusBadge');
     renderModelList();
-    renderCheckoff(null);
-    renderPullBox(null);
     document.getElementById('auditorDrawer').style.display = 'none';
+
+    if (model.status === 'blocked') {
+      btn.disabled = true;
+      btn.textContent = '✗ Blocked by Vendor Policy';
+      badge.className = 'badge bad';
+      badge.textContent = 'BLOCKED';
+      renderCheckoff([
+        { id: 'vendor_policy', title: 'Vendor & Provenance Policy', ok: false, status: 'BLOCKED', detail: model.reason || 'Blocked under operator provenance policy (restricted vendor family).' },
+        { id: 'binary_safety', title: 'Zero-Exec Binary & Format Safety', ok: null, status: 'SKIPPED', detail: 'Not evaluated — vendor is blocked by policy.' },
+        { id: 'digest_pin', title: 'Content-Addressed Digest Pin', ok: null, status: 'SKIPPED', detail: 'Not evaluated — vendor is blocked by policy.' },
+        { id: 'mldsa65_stamp', title: 'ML-DSA-65 Customs Stamp', ok: false, status: 'WITHHELD', detail: 'Withheld — vendor is blocked by policy (no signature will be issued).' },
+        { id: 'tptp_seal', title: 'TPTP v1.0.2 Pull Seal', ok: false, status: 'WITHHELD', detail: 'Withheld — vendor is blocked by policy.' },
+      ]);
+      const well = document.getElementById('pullWell');
+      const pBadge = document.getElementById('pullBadge');
+      well.className = 'pull-well blocked';
+      pBadge.className = 'badge bad';
+      pBadge.textContent = 'HOLD — DENIED';
+      well.innerHTML = `<div style="font-size:13px;color:#5c192a;"><strong>Clearance denied — vendor blocked by policy.</strong><br>${esc(model.reason || 'Select an approved model to stamp a TPTP v1.0.2 pull bundle.')}</div>`;
+    } else {
+      btn.disabled = false;
+      btn.textContent = '✓ Run Checkoff & Stamp for TPTP Pull';
+      badge.className = 'badge info';
+      badge.textContent = 'READY';
+      renderCheckoff(null);
+      renderPullBox(null);
+    }
+
+    if (userClick && window.innerWidth <= 920) {
+      document.getElementById('checkoffCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function renderCheckoff(checklist) {
@@ -732,15 +828,31 @@
         <button class="btn success" id="downloadBundleBtn" type="button">⬇ Download ${esc(s.filename)}</button>
         <button class="btn danger" id="tamperBtn" type="button">⚠ Test 1-Byte Tamper</button>
       </div>
-      <div class="cmd-box"><button class="copy-mini" data-copy="${esc(cmds.pull)}" type="button">Copy</button><b>Pull &amp; verify offline (locks 0444):</b><br>${esc(cmds.pull)}</div>
-      <div class="cmd-box"><button class="copy-mini" data-copy="${esc(cmds.verify)}" type="button">Copy</button><b>Standalone TPTP verify:</b><br>${esc(cmds.verify)}</div>`;
+      <div class="cmd-box">
+        <div class="cmd-head"><span>Pull &amp; verify offline (locks 0444)</span><button class="copy-mini" data-copy="${esc(cmds.pull)}" type="button">Copy</button></div>
+        <pre class="cmd-code">${esc(cmds.pull)}</pre>
+      </div>
+      <div class="cmd-box">
+        <div class="cmd-head"><span>Standalone TPTP verify</span><button class="copy-mini" data-copy="${esc(cmds.verify)}" type="button">Copy</button></div>
+        <pre class="cmd-code">${esc(cmds.verify)}</pre>
+      </div>`;
 
     document.getElementById('downloadBundleBtn').addEventListener('click', () => downloadPullBundle(clearance.model.tag, s.filename));
     document.getElementById('tamperBtn').addEventListener('click', runTamperTest);
     well.querySelectorAll('[data-copy]').forEach((b) => {
       b.addEventListener('click', async () => {
-        try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied command.'); }
-        catch { toast('Copy failed — select text manually.'); }
+        try {
+          await navigator.clipboard.writeText(b.dataset.copy);
+          b.classList.add('copied');
+          b.textContent = '✓ Copied';
+          setTimeout(() => {
+            b.classList.remove('copied');
+            b.textContent = 'Copy';
+          }, 1800);
+          toast('Copied command.');
+        } catch {
+          toast('Copy failed — select text manually.');
+        }
       });
     });
   }
@@ -801,7 +913,7 @@
     if (!state.sessionId) return;
     const data = await api(`/sandbox/ledger?sessionId=${encodeURIComponent(state.sessionId)}`);
     const rows = data.records || [];
-    document.getElementById('receiptSummary').textContent = `▸ Signed TPTP Receipts (${rows.length})`;
+    document.getElementById('receiptSummary').textContent = `Signed TPTP Receipts (${rows.length})`;
     document.getElementById('ledgerRows').innerHTML = rows.length
       ? rows.map((r) => `<tr>
           <td class="mono">#${r.seq}</td>
@@ -859,23 +971,65 @@
 
   // MindMeld Creator ($9.99)
   let mmLoaded = false;
+  let mmPaymentEnabled = false;
+  function buildGroupedOptions(bases, includeMeta) {
+    const byVendor = new Map();
+    for (const m of bases) {
+      const v = m.vendor || 'Other';
+      if (!byVendor.has(v)) byVendor.set(v, []);
+      byVendor.get(v).push(m);
+    }
+    return [...byVendor.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([vendor, items]) =>
+        `<optgroup label="${esc(vendor)}">` +
+        items.map((m) => `<option value="${esc(m.tag)}">${esc(m.tag)}${includeMeta ? ` (${esc(m.size)})` : ''}</option>`).join('') +
+        `</optgroup>`
+      ).join('');
+  }
+
+  function applyMindMeldPaymentUi() {
+    const notice = document.getElementById('mmPaymentNotice');
+    const btn = document.getElementById('mmSubmitBtn');
+    if (mmPaymentEnabled) {
+      notice.textContent = 'Checkout ($9.99 USD) opens via Stripe after sealing your Modelfile.';
+      btn.textContent = '🧠 Create & Seal MindMeld — $9.99';
+    } else {
+      notice.textContent = 'Free preview — online payment is not enabled yet. Submitting seals your Modelfile at no charge.';
+      btn.textContent = '🧠 Create & Seal MindMeld (Free Preview)';
+    }
+  }
+
   async function loadMindMeldConfig() {
     if (mmLoaded) return;
     const cfg = await api('/mindmeld/config');
+    mmPaymentEnabled = Boolean(cfg.paymentEnabled);
     const baseSel = document.getElementById('mmBase');
     const secSel = document.getElementById('mmSecondary');
-    baseSel.innerHTML = cfg.approvedBases.map((m) =>
-      `<option value="${esc(m.tag)}">${esc(m.tag)} (${esc(m.vendor)} · ${esc(m.size)})</option>`
-    ).join('');
-    secSel.innerHTML = `<option value="">— None —</option>` + cfg.approvedBases.map((m) =>
-      `<option value="${esc(m.tag)}">${esc(m.tag)} (${esc(m.vendor)})</option>`
-    ).join('');
+    baseSel.innerHTML = buildGroupedOptions(cfg.approvedBases, true);
+    secSel.innerHTML = `<option value="">— None —</option>` + buildGroupedOptions(cfg.approvedBases, false);
+    applyMindMeldPaymentUi();
     mmLoaded = true;
+  }
+
+  function preselectActiveBase() {
+    const baseSel = document.getElementById('mmBase');
+    const activeTag = state.selected?.tag;
+    if (!activeTag) return;
+    for (const opt of baseSel.options) {
+      if (opt.value === activeTag) {
+        baseSel.value = activeTag;
+        return;
+      }
+    }
   }
 
   document.getElementById('openMindMeldBtn').addEventListener('click', async () => {
     document.getElementById('mindMeldModal').classList.add('open');
-    try { await loadMindMeldConfig(); } catch (err) { toast(err.message); }
+    try {
+      await loadMindMeldConfig();
+      preselectActiveBase();
+    } catch (err) { toast(err.message); }
   });
   document.getElementById('closeMindMeldBtn').addEventListener('click', () => {
     document.getElementById('mindMeldModal').classList.remove('open');
@@ -908,7 +1062,7 @@
         ? `<a class="btn primary" href="${esc(c.checkoutUrl)}" style="text-decoration:none;">💳 Pay ${esc(o.priceDisplay)} (Stripe)</a>`
         : '';
       out.innerHTML = `<div class="pull-well ready">
-        <div style="font-size:13px;color:#113b2d;"><strong>✓ Order ${esc(o.orderId)} Sealed — ${esc(o.priceDisplay)}</strong></div>
+        <div style="font-size:13px;color:#113b2d;"><strong>✓ Order ${esc(o.orderId)} Sealed${mmPaymentEnabled ? ` — ${esc(o.priceDisplay)}` : ' (Free Preview)'}</strong></div>
         <div style="font-size:11.5px;color:#1e293b;margin-top:3px;">${esc(c.note)}</div>
         <div class="kv-grid">
           <div class="kv"><div class="k">Modelfile SHA-384</div><div class="v">${esc(shortHash(o.modelfileSha384))}</div></div>
@@ -920,17 +1074,19 @@
           <a class="btn" href="${API_BASE}/mindmeld/download?sessionId=${encodeURIComponent(state.sessionId)}&orderId=${encodeURIComponent(o.orderId)}&kind=tptp" style="text-decoration:none;">⬇ Download TPTP Seal</a>
         </div>
         <details class="drawer" style="margin-top:10px;">
-          <summary>▸ Preview Generated Modelfile</summary>
+          <summary>Preview Generated Modelfile</summary>
           <div class="drawer-body"><pre>${esc(o.modelfileText)}</pre></div>
         </details>
       </div>`;
+      out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       await refreshLedger();
-      toast(`MindMeld ${o.orderId} sealed (${o.priceDisplay}).`);
+      toast(`MindMeld ${o.orderId} sealed.`);
     } catch (err) {
       out.innerHTML = `<div class="pull-well blocked" style="font-size:12.5px;color:#5c192a;"><strong>✗ Order blocked:</strong> ${esc(err.message)}</div>`;
+      out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } finally {
       btn.disabled = false;
-      btn.textContent = '🧠 Create & Seal MindMeld — $9.99';
+      applyMindMeldPaymentUi();
     }
   });
 

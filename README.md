@@ -1,4 +1,4 @@
-# ✈️ AI Root Port — `verified-model-gateway` (`v1.2.2`)
+# ✈️ AI Root Port — `verified-model-gateway` (`v1.2.3`)
 
 **LLM Search, Pre-Flight Checkoff List & TPTP `v1.0.2` Verified Model Pull**
 

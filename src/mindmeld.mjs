@@ -28,6 +28,14 @@ import { TPTP_PROTO, publicKeyDescriptor, signTptpRecord } from './signing.mjs';
 export const MINDMELD_PRICE_CENTS = 999;
 export const MINDMELD_PRICE_DISPLAY = '$9.99';
 const NAME_RE = /^[a-z0-9][a-z0-9._-]{1,47}$/;
+const LOCAL_WEIGHT_FORMATS = new Set(['gguf', 'safetensors']);
+
+/** A MindMeld Modelfile needs local chat weights (no managed APIs, embedders, ASR, or forecasters). */
+export function isMindMeldCompatible(entry) {
+  const format = entry?.format || 'gguf';
+  const caps = entry?.capabilities || [];
+  return LOCAL_WEIGHT_FORMATS.has(format) && caps.includes('chat');
+}
 
 function parseEnvFile(filePath) {
   const out = {};
@@ -64,6 +72,7 @@ export function getMindMeldConfig() {
   const approvedBases = [];
   for (const m of [...APPROVED_OLLAMA_CATALOG, ...META_AI_CATALOG, ...MICROSOFT_AI_CATALOG, ...AMAZON_AI_CATALOG, ...ANTHROPIC_AI_CATALOG, ...NVIDIA_AI_CATALOG, ...HERMES_AI_CATALOG, ...OPENAI_AI_CATALOG]) {
     if (m.status !== 'approved') continue;
+    if (!isMindMeldCompatible(m)) continue;
     if (seen.has(m.tag.toLowerCase())) continue;
     seen.add(m.tag.toLowerCase());
     approvedBases.push({
@@ -74,8 +83,10 @@ export function getMindMeldConfig() {
       digest: m.digest || null,
     });
   }
+  approvedBases.sort((a, b) => a.vendor.localeCompare(b.vendor) || a.tag.localeCompare(b.tag));
   return {
     ok: true,
+    paymentEnabled: stripe.configured,
     priceCents: MINDMELD_PRICE_CENTS,
     priceDisplay: MINDMELD_PRICE_DISPLAY,
     stripeConfigured: stripe.configured,
@@ -111,6 +122,12 @@ export function createMindMeldOrder({
       { status: 403 },
     );
   }
+  if (!isMindMeldCompatible(baseEval)) {
+    throw Object.assign(
+      new Error(`Base model "${baseEval.tag}" cannot be packaged as a local Modelfile (managed API, embedding, speech, or forecasting model).`),
+      { status: 400 },
+    );
+  }
 
   let secondaryEval = null;
   const secTrim = String(secondaryModel || '').trim();
@@ -120,6 +137,12 @@ export function createMindMeldOrder({
       throw Object.assign(
         new Error(`Secondary model "${secTrim}" rejected (${secondaryEval.status}): ${secondaryEval.reason}`),
         { status: 403 },
+      );
+    }
+    if (!isMindMeldCompatible(secondaryEval)) {
+      throw Object.assign(
+        new Error(`Secondary model "${secondaryEval.tag}" is not a local chat model and cannot be fused into a Modelfile.`),
+        { status: 400 },
       );
     }
   }
@@ -274,7 +297,7 @@ export async function createStripeCheckoutIfConfigured({ order, successUrl, canc
       mode: 'direct-seal',
       checkoutUrl: null,
       stripeSessionId: null,
-      note: 'Order sealed immediately with ML-DSA-65 + TPTP v1.0.2 (Stripe checkout activates automatically when STRIPE_SECRET_KEY is configured).',
+      note: 'Preview mode — online payment is not enabled yet, so this order was sealed free of charge. You were not billed.',
     };
   }
 

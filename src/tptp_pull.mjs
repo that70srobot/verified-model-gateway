@@ -28,6 +28,87 @@ const HF_CACHE = new Map();
 const HF_CACHE_TTL_MS = 60_000;
 const HF_MAX_CACHE = 100;
 
+/**
+ * Only these official Hugging Face organizations can be auto-APPROVED.
+ * Everything else (community fine-tunes, merges, re-uploads) is UNVERIFIED
+ * regardless of how its repo name looks — names are untrusted labels.
+ */
+export const OFFICIAL_HF_ORGS = Object.freeze({
+  google: { vendor: 'Google', status: 'approved' },
+  'meta-llama': { vendor: 'Meta', status: 'approved' },
+  facebook: { vendor: 'Meta', status: 'approved' },
+  microsoft: { vendor: 'Microsoft', status: 'approved' },
+  amazon: { vendor: 'Amazon (AWS)', status: 'approved' },
+  openai: { vendor: 'OpenAI', status: 'approved' },
+  nvidia: { vendor: 'NVIDIA', status: 'approved' },
+  nousresearch: { vendor: 'Nous Research', status: 'approved' },
+  mistralai: { vendor: 'Mistral AI', status: 'approved' },
+  'ibm-granite': { vendor: 'IBM', status: 'approved' },
+  ibm: { vendor: 'IBM', status: 'approved' },
+  coherelabs: { vendor: 'Cohere', status: 'approved' },
+  cohereforai: { vendor: 'Cohere', status: 'approved' },
+  qwen: { vendor: 'Alibaba (Qwen)', status: 'blocked' },
+  alibaba: { vendor: 'Alibaba (Qwen)', status: 'blocked' },
+  'deepseek-ai': { vendor: 'DeepSeek', status: 'blocked' },
+});
+
+const BLOCKED_NAME_RE = /(^|[\/_.\-\s])(qwen|qwq|deepseek)/i;
+
+/**
+ * Deterministic trust decision for a Hugging Face repo id (owner/name).
+ * - Official org  -> vendor policy status (approved / blocked)
+ * - Blocked family name anywhere -> blocked (even under community owners)
+ * - Pickle-only weights -> blocked
+ * - Anything else -> unverified community repo
+ */
+export function evaluateHfRepo(repoId, format = 'unknown') {
+  const id = String(repoId || '').trim();
+  const owner = id.includes('/') ? id.split('/')[0].toLowerCase() : '';
+  const official = owner ? OFFICIAL_HF_ORGS[owner] : null;
+
+  if (official?.status === 'blocked' || BLOCKED_NAME_RE.test(id)) {
+    return {
+      status: 'blocked',
+      vendor: official?.vendor || 'Restricted family',
+      official: Boolean(official),
+      reason: 'Blocked under operator provenance policy (restricted vendor family).',
+    };
+  }
+  if (format === 'pickle-risk') {
+    return {
+      status: 'blocked',
+      vendor: official?.vendor || owner || 'huggingface',
+      official: Boolean(official),
+      reason: 'Only PyTorch pickle weights detected — convert to safetensors or GGUF before clearance.',
+    };
+  }
+  if (official) {
+    return {
+      status: 'approved',
+      vendor: official.vendor,
+      official: true,
+      reason: `Official ${official.vendor} Hugging Face organization (${owner}/).`,
+    };
+  }
+  return {
+    status: 'unverified',
+    vendor: owner ? `Community (${owner})` : 'Community',
+    official: false,
+    reason: 'Community repo — not published by an official vendor account. Inspect bytes and co-sign before use.',
+  };
+}
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** True when the query appears at a word boundary (prevents "phi" matching "phishing"). */
+function matchesWordStart(haystack, q) {
+  if (!q) return true;
+  const re = new RegExp(`(^|[\\s/_.:\\-])${escapeRegex(q)}`, 'i');
+  return re.test(haystack);
+}
+
 function detectHfFormat(tags = []) {
   const lower = tags.map((t) => String(t).toLowerCase());
   if (lower.includes('gguf')) return 'gguf';
@@ -54,45 +135,42 @@ async function fetchHuggingFaceModels(query, limit = 8) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
-    const url = `https://huggingface.co/api/models?search=${encodeURIComponent(query)}&sort=downloads&direction=-1&limit=${limit}`;
+    // Empty query -> popular text-generation models; otherwise fetch extra and filter to word-start matches
+    const url = query
+      ? `https://huggingface.co/api/models?search=${encodeURIComponent(query)}&sort=downloads&direction=-1&limit=${limit * 3}`
+      : `https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&direction=-1&limit=${limit}`;
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'AI-Root-Port/1.1' },
+      headers: { Accept: 'application/json', 'User-Agent': 'AI-Root-Port/1.2' },
     });
     if (!res.ok) return [];
     const data = await res.json();
     if (!Array.isArray(data)) return [];
-    const items = data.map((m) => {
-      const id = String(m.id || '').trim();
-      const tags = Array.isArray(m.tags) ? m.tags : [];
-      const format = detectHfFormat(tags);
-      const modelNamePart = id.includes('/') ? id.split('/').slice(1).join('/') : id;
-      const ev = evaluateOllamaTag(modelNamePart);
-      const owner = id.includes('/') ? id.split('/')[0] : 'huggingface';
-      const status = ev.status === 'blocked'
-        ? 'blocked'
-        : format === 'pickle-risk'
-          ? 'blocked'
-          : ev.status;
-      const reason = format === 'pickle-risk' && ev.status !== 'blocked'
-        ? 'Only PyTorch pickle weights detected — convert to safetensors or GGUF before clearance.'
-        : ev.reason;
-      return {
-        id: `hf:${id}`,
-        tag: id,
-        source: 'huggingface',
-        vendor: ev.status === 'approved' || ev.status === 'blocked' ? ev.vendor : owner,
-        size: 'via HF Hub',
-        format,
-        capabilities: deriveHfCaps(tags),
-        status,
-        digest: null,
-        digestPinned: false,
-        originUri: `https://huggingface.co/${id}`,
-        downloads: Number(m.downloads) || 0,
-        reason,
-      };
-    });
+    const items = data
+      .filter((m) => matchesWordStart(String(m.id || ''), query))
+      .map((m) => {
+        const id = String(m.id || '').trim();
+        const tags = Array.isArray(m.tags) ? m.tags : [];
+        const format = detectHfFormat(tags);
+        const trust = evaluateHfRepo(id, format);
+        return {
+          id: `hf:${id}`,
+          tag: id,
+          source: 'huggingface',
+          vendor: trust.vendor,
+          official: trust.official,
+          size: 'via HF Hub',
+          format,
+          capabilities: deriveHfCaps(tags),
+          status: trust.status,
+          digest: null,
+          digestPinned: false,
+          originUri: `https://huggingface.co/${id}`,
+          downloads: Number(m.downloads) || 0,
+          reason: trust.reason,
+        };
+      })
+      .slice(0, limit);
     if (HF_CACHE.size >= HF_MAX_CACHE) {
       const oldest = HF_CACHE.keys().next().value;
       if (oldest) HF_CACHE.delete(oldest);
@@ -112,11 +190,20 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   const catalogView = getOllamaCatalogView({ includeRoot: false });
   const results = [];
   const seenTags = new Set();
+  // Canonical source labels: in "All", vendor catalogs own their tags (e.g. llama3.3:70b -> Meta AI)
+  const vendorTags = new Set(
+    [...AMAZON_AI_CATALOG, ...META_AI_CATALOG, ...MICROSOFT_AI_CATALOG, ...ANTHROPIC_AI_CATALOG,
+      ...NVIDIA_AI_CATALOG, ...HERMES_AI_CATALOG, ...OPENAI_AI_CATALOG].map((m) => m.tag.toLowerCase()),
+  );
+  const localByTag = new Map(
+    catalogView.models.filter((m) => m.source === 'host-live').map((m) => [m.tag.toLowerCase(), m]),
+  );
 
   if (srcFilter === 'all' || srcFilter === 'ollama') {
     for (const m of catalogView.models) {
+      if (srcFilter === 'all' && vendorTags.has(m.tag.toLowerCase())) continue;
       const hay = `${m.tag} ${m.vendor} ${m.family} ${(m.capabilities || []).join(' ')} ${m.status}`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       seenTags.add(m.tag.toLowerCase());
       results.push({
         id: `ollama:${m.tag}`,
@@ -127,8 +214,9 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
         format: 'gguf',
         capabilities: m.capabilities || [],
         status: m.status,
-        digest: m.digest || null,
-        digestPinned: Boolean(m.digest),
+        digest: m.digest || localByTag.get(m.tag.toLowerCase())?.digest || null,
+        digestPinned: Boolean(m.digest || localByTag.get(m.tag.toLowerCase())?.digest),
+        local: localByTag.has(m.tag.toLowerCase()),
         originUri: `ollama://registry.ollama.ai/library/${m.tag}`,
         downloads: null,
         reason: m.reason,
@@ -139,7 +227,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'amazon') {
     for (const m of AMAZON_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} amazon aws bedrock`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       seenTags.add(m.tag.toLowerCase());
       const pinnedDigest = m.digest || sha384Prefixed(`aws-bedrock-snapshot:${m.tag}`);
       results.push({
@@ -163,7 +251,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'meta') {
     for (const m of META_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} meta llama`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       if (seenTags.has(m.tag.toLowerCase())) continue;
       seenTags.add(m.tag.toLowerCase());
       results.push({
@@ -175,8 +263,9 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
         format: m.format,
         capabilities: m.capabilities || [],
         status: m.status,
-        digest: m.digest || null,
-        digestPinned: Boolean(m.digest),
+        digest: m.digest || localByTag.get(m.tag.toLowerCase())?.digest || null,
+        digestPinned: Boolean(m.digest || localByTag.get(m.tag.toLowerCase())?.digest),
+        local: localByTag.has(m.tag.toLowerCase()),
         originUri: m.originUri,
         downloads: null,
         reason: m.reason,
@@ -187,7 +276,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'microsoft') {
     for (const m of MICROSOFT_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} microsoft phi azure`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       if (seenTags.has(m.tag.toLowerCase())) continue;
       seenTags.add(m.tag.toLowerCase());
       const pinnedDigest = m.digest || (m.format === 'azure-api' ? sha384Prefixed(`azure-foundry-snapshot:${m.tag}`) : null);
@@ -212,7 +301,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'anthropic') {
     for (const m of ANTHROPIC_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} anthropic claude`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       if (seenTags.has(m.tag.toLowerCase())) continue;
       seenTags.add(m.tag.toLowerCase());
       results.push({
@@ -236,7 +325,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'nvidia') {
     for (const m of NVIDIA_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} nvidia nemotron`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       if (seenTags.has(m.tag.toLowerCase())) continue;
       seenTags.add(m.tag.toLowerCase());
       results.push({
@@ -248,8 +337,9 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
         format: m.format,
         capabilities: m.capabilities || [],
         status: m.status,
-        digest: m.digest || null,
-        digestPinned: Boolean(m.digest),
+        digest: m.digest || localByTag.get(m.tag.toLowerCase())?.digest || null,
+        digestPinned: Boolean(m.digest || localByTag.get(m.tag.toLowerCase())?.digest),
+        local: localByTag.has(m.tag.toLowerCase()),
         originUri: m.originUri,
         downloads: null,
         reason: m.reason,
@@ -260,7 +350,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'hermes') {
     for (const m of HERMES_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} hermes nous nousresearch`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       if (seenTags.has(m.tag.toLowerCase())) continue;
       seenTags.add(m.tag.toLowerCase());
       results.push({
@@ -272,8 +362,9 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
         format: m.format,
         capabilities: m.capabilities || [],
         status: m.status,
-        digest: m.digest || null,
-        digestPinned: Boolean(m.digest),
+        digest: m.digest || localByTag.get(m.tag.toLowerCase())?.digest || null,
+        digestPinned: Boolean(m.digest || localByTag.get(m.tag.toLowerCase())?.digest),
+        local: localByTag.has(m.tag.toLowerCase()),
         originUri: m.originUri,
         downloads: null,
         reason: m.reason,
@@ -284,7 +375,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'openai') {
     for (const m of OPENAI_AI_CATALOG) {
       const hay = `${m.tag} ${m.vendor} ${m.family} ${m.source} ${m.format} ${(m.capabilities || []).join(' ')} openai gpt whisper o3 o4`.toLowerCase();
-      if (q && !hay.includes(q)) continue;
+      if (q && !matchesWordStart(hay, q)) continue;
       if (seenTags.has(m.tag.toLowerCase())) continue;
       seenTags.add(m.tag.toLowerCase());
       const pinnedDigest = m.digest || (m.format === 'openai-api' ? sha384Prefixed(`openai-snapshot:${m.tag}`) : null);
@@ -307,7 +398,8 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   }
 
   let hfOnline = false;
-  if (liveHf && !['ollama', 'amazon', 'meta', 'microsoft', 'anthropic', 'nvidia', 'hermes', 'openai'].includes(srcFilter) && q.length >= 2) {
+  const hfAllowed = !['ollama', 'amazon', 'meta', 'microsoft', 'anthropic', 'nvidia', 'hermes', 'openai'].includes(srcFilter);
+  if (liveHf && hfAllowed && (q.length >= 2 || srcFilter === 'hf')) {
     const hfItems = await fetchHuggingFaceModels(q, 8);
     if (hfItems.length > 0) hfOnline = true;
     for (const item of hfItems) {
@@ -324,6 +416,12 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
     const ob = order[b.status] ?? 9;
     if (oa !== ob) return oa - ob;
     if (a.digestPinned !== b.digestPinned) return a.digestPinned ? -1 : 1;
+    // Exact tag-start matches rank above matches found only in vendor/family text
+    if (q) {
+      const as = a.tag.toLowerCase().includes(q) ? 0 : 1;
+      const bs = b.tag.toLowerCase().includes(q) ? 0 : 1;
+      if (as !== bs) return as - bs;
+    }
     return (b.downloads || 0) - (a.downloads || 0);
   });
 
@@ -353,10 +451,23 @@ export function runClearanceChecklist({
   const tag = String(modelEntry?.tag || '').trim();
   if (!tag) throw new Error('Select a model before running the pre-flight checkoff list.');
 
-  // Evaluate policy deterministically (never blindly trust client-supplied status)
-  const baseEval = modelEntry.source === 'huggingface'
-    ? evaluateOllamaTag(tag.includes('/') && !tag.toLowerCase().startsWith('amazon/') ? tag.split('/').slice(1).join('/') : tag)
-    : evaluateOllamaTag(tag);
+  // Evaluate policy deterministically (never blindly trust client-supplied status).
+  // Hugging Face repos only inherit a catalog entry on an exact pinned match; otherwise
+  // trust comes solely from the publishing organization (names are untrusted labels).
+  const exactEval = evaluateOllamaTag(tag);
+  const isExactCatalog = !['family-policy', 'unknown'].includes(exactEval.source);
+  let baseEval = exactEval;
+  if (modelEntry.source === 'huggingface' && !isExactCatalog) {
+    const trust = evaluateHfRepo(tag, modelEntry.format || 'unknown');
+    baseEval = {
+      status: trust.status,
+      vendor: trust.vendor,
+      reason: trust.reason,
+      digest: null,
+      format: modelEntry.format || 'unknown',
+      originUri: `https://huggingface.co/${tag}`,
+    };
+  }
   const effectiveFormat = uploadedInspection?.format || baseEval.format || modelEntry.format || 'unknown';
   const isBedrockApi = effectiveFormat === 'bedrock-api' || modelEntry.source === 'amazon-bedrock';
   const isAzureApi = effectiveFormat === 'azure-api' || modelEntry.source === 'microsoft-azure';
@@ -566,7 +677,9 @@ export function runClearanceChecklist({
       title: 'ML-DSA-65 Customs Stamp',
       ok: false,
       status: 'WITHHELD',
-      detail: 'Signature withheld — resolve failed pre-flight checks above first.',
+      detail: check1.status === 'BLOCKED'
+        ? 'Withheld — vendor is blocked by operator policy (no signature will be issued).'
+        : 'Signature withheld — resolve failed pre-flight checks above first.',
     };
     check5 = {
       id: 'tptp_seal',
