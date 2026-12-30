@@ -120,28 +120,6 @@ export const APPROVED_OLLAMA_CATALOG = Object.freeze([
     digest: null,
     reason: 'Approved baseline embedding model.',
   },
-  {
-    tag: 'qwen2.5-coder:32b',
-    vendor: 'Alibaba (Qwen)',
-    family: 'qwen',
-    size: '19.8 GB',
-    capabilities: ['chat', 'code'],
-    license: 'apache-2.0',
-    status: 'blocked',
-    digest: null,
-    reason: 'Blocked under operator provenance policy (restricted vendor family).',
-  },
-  {
-    tag: 'deepseek-r1:14b',
-    vendor: 'DeepSeek',
-    family: 'deepseek',
-    size: '9.0 GB',
-    capabilities: ['chat', 'reasoning'],
-    license: 'mit',
-    status: 'blocked',
-    digest: null,
-    reason: 'Blocked under operator provenance policy (restricted vendor family).',
-  },
 ]);
 
 export const AMAZON_AI_CATALOG = Object.freeze([
@@ -802,6 +780,7 @@ export function getOllamaCatalogView({ modelsRoot = null, includeRoot = false } 
     const k = normalizeTag(local.tag);
     if (byTag.has(k)) continue;
     const ev = evaluateOllamaTag(local.tag, { catalog: APPROVED_OLLAMA_CATALOG, localManifests: scan.models });
+    if (ev.status === 'blocked') continue;
     byTag.set(k, {
       tag: local.tag,
       vendor: ev.vendor,

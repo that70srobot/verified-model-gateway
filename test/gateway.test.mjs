@@ -324,7 +324,8 @@ describe('verified-model-gateway security suite', () => {
   it('9. Approved Ollama catalog & HTTP evaluate/promote flow', async () => {
     const view = getOllamaCatalogView({ includeRoot: false });
     assert.ok(view.approvedCount >= 7);
-    assert.ok(view.blockedCount >= 2);
+    assert.equal(view.blockedCount, 0);
+    assert.equal(view.models.some((m) => /deepseek|qwen|qwq/i.test(m.tag)), false);
     assert.equal('root' in view, false);
 
     assert.equal(evaluateOllamaTag('gemma4:26b').status, 'approved');
@@ -332,6 +333,7 @@ describe('verified-model-gateway security suite', () => {
     const blocked = evaluateOllamaTag('qwen2.5-coder:32b');
     assert.equal(blocked.status, 'blocked');
     assert.ok(blocked.alternatives.length > 0);
+    assert.equal(evaluateOllamaTag('deepseek-r1:14b').status, 'blocked');
     assert.equal(evaluateOllamaTag('mystery-model:7b').status, 'unverified');
 
     const server = createGatewayServer();
@@ -375,6 +377,17 @@ describe('verified-model-gateway security suite', () => {
       const sRes = await (await fetch(`${base}/api/llms/search?q=gemma&source=ollama`)).json();
       assert.equal(sRes.ok, true);
       assert.ok(sRes.models.some((m) => m.tag === 'gemma4:26b' && m.digestPinned));
+
+      // DeepSeek & Qwen must never appear in search listings
+      for (const qUrl of [
+        '/api/llms/search?source=all',
+        '/api/llms/search?q=deepseek&source=all',
+        '/api/llms/search?q=qwen&source=all',
+      ]) {
+        const sr = await (await fetch(`${base}${qUrl}`)).json();
+        assert.equal(sr.ok, true);
+        assert.equal(sr.models.some((m) => /deepseek|qwen|qwq/i.test(m.tag)), false, `Found restricted model in ${qUrl}`);
+      }
 
       const sess = await (await fetch(`${base}/api/sandbox/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
       const sid = sess.session.sessionId;

@@ -170,6 +170,7 @@ async function fetchHuggingFaceModels(query, limit = 8) {
           reason: trust.reason,
         };
       })
+      .filter((m) => m.status !== 'blocked' && !BLOCKED_NAME_RE.test(m.tag))
       .slice(0, limit);
     if (HF_CACHE.size >= HF_MAX_CACHE) {
       const oldest = HF_CACHE.keys().next().value;
@@ -202,6 +203,7 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
   if (srcFilter === 'all' || srcFilter === 'ollama') {
     for (const m of catalogView.models) {
       if (srcFilter === 'all' && vendorTags.has(m.tag.toLowerCase())) continue;
+      if (m.status === 'blocked' || BLOCKED_NAME_RE.test(m.tag)) continue;
       const hay = `${m.tag} ${m.vendor} ${m.family} ${(m.capabilities || []).join(' ')} ${m.status}`.toLowerCase();
       if (q && !matchesWordStart(hay, q)) continue;
       seenTags.add(m.tag.toLowerCase());
@@ -410,8 +412,10 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
     }
   }
 
+  const visibleResults = results.filter((r) => r.status !== 'blocked' && !BLOCKED_NAME_RE.test(r.tag));
+
   const order = { approved: 0, unverified: 1, blocked: 2 };
-  results.sort((a, b) => {
+  visibleResults.sort((a, b) => {
     const oa = order[a.status] ?? 9;
     const ob = order[b.status] ?? 9;
     if (oa !== ob) return oa - ob;
@@ -431,10 +435,10 @@ export async function searchModels({ query = '', source = 'all', liveHf = true }
     source: srcFilter,
     hfOnline,
     ollamaMode: catalogView.mode,
-    count: results.length,
-    approvedCount: results.filter((r) => r.status === 'approved').length,
-    blockedCount: results.filter((r) => r.status === 'blocked').length,
-    models: results,
+    count: visibleResults.length,
+    approvedCount: visibleResults.filter((r) => r.status === 'approved').length,
+    blockedCount: 0,
+    models: visibleResults,
   };
 }
 

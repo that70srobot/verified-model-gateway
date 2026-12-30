@@ -417,7 +417,6 @@
         <button class="chip" data-filter="microsoft" type="button">Microsoft</button>
         <button class="chip" data-filter="amazon" type="button">Amazon AI</button>
         <button class="chip" data-filter="hf" type="button">Hugging Face</button>
-        <button class="chip" data-filter="blocked" type="button">Blocked</button>
       </div>
       <div class="model-list" id="modelList">
         <div style="font-size:13px;color:var(--muted);padding:8px;">Loading verified model catalog…</div>
@@ -754,7 +753,6 @@
     const el = document.getElementById('modelList');
     let items = state.models;
     if (state.filter === 'approved') items = items.filter((m) => m.status === 'approved');
-    else if (state.filter === 'blocked') items = items.filter((m) => m.status === 'blocked');
     else if (state.filter === 'ollama') items = items.filter((m) => m.source.startsWith('ollama'));
     else if (state.filter === 'openai') items = items.filter((m) => m.source.startsWith('openai'));
     else if (state.filter === 'anthropic') items = items.filter((m) => m.source.startsWith('anthropic'));
