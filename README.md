@@ -1,8 +1,8 @@
-# Verified Model Gateway (`v1.0.2`)
+# ✈️ AI Root Port — `verified-model-gateway` (`v1.0.3`)
 
-**Interactive Post-Quantum AI Model Origin & MCP Provenance Sandbox**
+**Customs & Cryptographic Root-of-Trust Gate for Local, Edge, and Air-Gapped AI**
 
-- **Live Guided Sandbox:** [https://superstack.solutions/model-gateway](https://superstack.solutions/model-gateway)
+- **Live Guided Sandbox:** [https://superstack.solutions/airport](https://superstack.solutions/airport) *(alias: [https://superstack.solutions/model-gateway](https://superstack.solutions/model-gateway))*
 - **5 Built-In Scenario Presets:** Hospital Group (HIPAA) · Tactical Edge (DDIL) · Edge AI Fleet (Workers) · Capitol Hill (Congress) · Dept. of War (WarDept)
 - **Companion Evidence Protocol:** [TPTP v1.0.2](https://truthpipeline.com/tptp) (NIST FIPS 204 `ML-DSA-65` + `SHA-384`)
 - **Companion Transport Protocol:** [Q Weave v0.3.3](https://superstack.solutions/qweave) (Hybrid PQ WireGuard PSK Ratchet)

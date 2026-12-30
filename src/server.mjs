@@ -173,8 +173,17 @@ function stripBasePath(pathname) {
     const stripped = pathname.slice(BASE_PATH.length);
     return stripped || '/';
   }
+  for (const prefix of ['/airport', '/model-gateway']) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+      const stripped = pathname.slice(prefix.length);
+      return stripped || '/';
+    }
+  }
   if (pathname.startsWith('/api/model-gateway/')) {
     return `/api/${pathname.slice('/api/model-gateway/'.length)}`;
+  }
+  if (pathname.startsWith('/api/airport/')) {
+    return `/api/${pathname.slice('/api/airport/'.length)}`;
   }
   return pathname;
 }
@@ -187,7 +196,7 @@ export function createGatewayServer() {
       const method = req.method || 'GET';
 
       // UI
-      if (method === 'GET' && (pathname === '/' || pathname === '/index.html' || pathname === '/model-gateway' || pathname === '/model-gateway/')) {
+      if (method === 'GET' && (pathname === '/' || pathname === '/index.html' || pathname === '/airport' || pathname === '/airport/' || pathname === '/model-gateway' || pathname === '/model-gateway/')) {
         const html = fs.readFileSync(UI_PATH, 'utf8');
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',
@@ -203,8 +212,9 @@ export function createGatewayServer() {
       if (method === 'GET' && pathname === '/api/health') {
         sendJson(res, 200, {
           ok: true,
+          brand: 'AI Root Port',
           service: 'verified-model-gateway',
-          version: '1.0.2',
+          version: '1.0.3',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,

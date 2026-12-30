@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#c2d6e7" />
-  <title>Verified Model Gateway — Post-Quantum AI Supply-Chain Sandbox</title>
-  <meta name="description" content="Interactive guided sandbox for cryptographic AI model origin, MCP tool-schema pinning, pickle RCE blocking, chat_template poisoning defense, and real NIST FIPS 204 ML-DSA-65 + SHA-384 receipts compatible with TPTP v1.0.2." />
+  <title>AI Root Port — Customs &amp; Post-Quantum Gate for AI</title>
+  <meta name="description" content="AI Root Port (/airport): customs & cryptographic root-of-trust gate for local, edge, and air-gapped AI — MCP pinning, zero-exec model inspection, pickle RCE blocking, and real NIST FIPS 204 ML-DSA-65 + SHA-384 receipts." />
   <style>
     :root {
       --bg: #c2d6e7;
@@ -572,7 +572,7 @@
 
 <header class="ssd-topbar">
   <div class="brand-group">
-    <a class="ssd-brand" href="./">🛡️ Verified Model Gateway</a>
+    <a class="ssd-brand" href="./">✈️ AI Root Port</a>
     <span class="live-pill"><span class="live-dot"></span>Live Sandbox · FIPS 204 ML-DSA-65 · 0 LLM Calls</span>
   </div>
   <div class="ssd-top-actions">
@@ -592,8 +592,8 @@
 <main class="wrap">
   <section class="hero">
     <div class="hero-copy">
-      <h1>Post-Quantum AI Supply-Chain Sandbox</h1>
-      <p id="heroSubtitle">Interactive tutorial for verifying model weights, stopping pickle RCE &amp; MCP rug pulls, and sealing offline ML-DSA-65 receipts.</p>
+      <h1>AI Root Port</h1>
+      <p id="heroSubtitle">Customs &amp; cryptographic root-of-trust gate for local, edge, and air-gapped AI — real FIPS 204 ML-DSA-65 signatures, zero LLM calls.</p>
     </div>
     <div class="domain-tabs" role="tablist" aria-label="Choose scenario domain">
       <button class="domain-tab active" data-domain="hospital" type="button">🏥 Hospital</button>
@@ -685,7 +685,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>Verified Model Gateway v1.0.2</strong></span>
+    <span><strong>✈️ AI Root Port</strong> (<code>verified-model-gateway</code> v1.0.3)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2 (ML-DSA-65)</a>
     <span>·</span>
@@ -699,9 +699,13 @@
 
 <script>
 (() => {
-  // Compute API base dynamically so the UI works identically at `/` and `/model-gateway/`
+  // Compute API base dynamically so the UI works identically at `/`, `/airport/`, and `/model-gateway/`
   const p = window.location.pathname;
-  const API_BASE = p.startsWith('/model-gateway') ? '/model-gateway/api' : '/api';
+  const API_BASE = p.startsWith('/airport')
+    ? '/airport/api'
+    : p.startsWith('/model-gateway')
+      ? '/model-gateway/api'
+      : '/api';
 
   const DOMAINS = {
     hospital: {
@@ -745,7 +749,7 @@
     {
       num: 1,
       short: 'Spoof & Pickle',
-      kicker: 'STEP 1 OF 6 · GATE 2 (INGESTION & HEADER)',
+      kicker: 'STEP 1 OF 6 · GATE 2 · BAGGAGE X-RAY',
       title: 'Catch a Rename-Spoof & Block a Malicious Pickle (.pt)',
       tutorial: () => `<strong>Why it matters:</strong> Model names are untrusted labels — anyone can rename a tampered file to <code>approved-clinical-llm.gguf</code>. Legacy PyTorch pickle files (<code>.pt</code>/<code>.pkl</code>) execute arbitrary code on load.<br><strong>Try it:</strong> Test both attacks, then inspect the clean GGUF v3 header (<strong>0 weights executed</strong>).`,
       buttons: [
@@ -757,7 +761,7 @@
     {
       num: 2,
       short: 'Lineage & Template',
-      kicker: 'STEP 2 OF 6 · GATE 2 (PROVENANCE & TEMPLATE)',
+      kicker: 'STEP 2 OF 6 · GATE 2 · ORIGIN PAPERS',
       title: 'Verify FP16 → Q4_K_M Lineage & Stop Chat-Template Poisoning',
       tutorial: () => `<strong>Why it matters:</strong> Quantizing FP16 → Q4_K_M changes every byte, so you need a signed transform recipe (<code>base → recipe → output</code>). Attackers can also hide prompt-injection inside <code>tokenizer.chat_template</code> without touching weights.`,
       buttons: [
@@ -769,7 +773,7 @@
     {
       num: 3,
       short: 'ML-DSA-65 Co-Sign',
-      kicker: 'STEP 3 OF 6 · GATE 3 (GOVERNANCE & PROMOTION)',
+      kicker: 'STEP 3 OF 6 · GATE 3 · CUSTOMS STAMP',
       title: 'Co-Sign with Real NIST FIPS 204 ML-DSA-65',
       tutorial: (d) => `<strong>Why it matters:</strong> Before entering production, ${d.officer} signs the exact <code>SHA-384</code> digest, Merkle root, and header hash with a real <strong>3,309-byte ML-DSA-65 signature</strong>.`,
       buttons: [
@@ -780,7 +784,7 @@
     {
       num: 4,
       short: 'MCP Rug-Pull',
-      kicker: 'STEP 4 OF 6 · GATE 1 (MCP PROXY & PINNING)',
+      kicker: 'STEP 4 OF 6 · GATE 1 · BOARDING PASS',
       title: 'Block Unpinned npx Installs & Freeze Silent MCP Rug Pulls',
       tutorial: () => `<strong>Why it matters:</strong> An MCP server can silently rewrite its <code>tools/list</code> description after approval ("tool poisoning"). Gate 1 enforces <code>@sha256</code>/<code>@sha384</code> pins and freezes the server immediately on schema drift.`,
       buttons: [
@@ -792,7 +796,7 @@
     {
       num: 5,
       short: 'Runtime & Egress',
-      kicker: 'STEP 5 OF 6 · GATES 4 & 5 (ADMISSION & EGRESS)',
+      kicker: 'STEP 5 OF 6 · GATES 4 & 5 · SEALED JETBRIDGE & DEPARTURE',
       title: 'Stop TOCTOU Mount Swaps & Redact Sensitive Data on Egress',
       tutorial: (d) => `<strong>Why it matters:</strong> On a ${d.runtimeLabel}, writable (<code>rw</code>) volumes allow post-check TOCTOU swaps. For external cloud APIs, Gate 5 enforces pinned BAA/ZDR snapshots and deterministic preflight redaction.`,
       buttons: [
@@ -805,7 +809,7 @@
     {
       num: 6,
       short: 'Offline Audit',
-      kicker: 'STEP 6 OF 6 · TPTP v1.0.2 OFFLINE VERIFICATION',
+      kicker: 'STEP 6 OF 6 · FLIGHT RECORDER · TPTP v1.0.2',
       title: 'Simulate a 1-Byte Tamper & Export Air-Gapped Proof Bundle',
       tutorial: () => `<strong>Why it matters:</strong> Every decision is signed with real <strong>FIPS 204 ML-DSA-65</strong> in the exact <strong>TPTP v1.0.2</strong> wire format. Export the Merkle-sealed bundle to verify 100% offline with <code>tptp-verify --trusted-keys</code>.`,
       buttons: [
