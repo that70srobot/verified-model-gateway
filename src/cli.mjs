@@ -17,6 +17,7 @@ import { getOllamaCatalogView } from './ollama_catalog.mjs';
 import { ReceiptLedger } from './receipts.mjs';
 import { buildSandboxFixtures } from './sandbox_fixtures.mjs';
 import { generateMlDsa65KeyPair, publicKeyDescriptor, verifyTptpRecord } from './signing.mjs';
+import { pullVerifiedModel } from './tptp_pull.mjs';
 
 function usage() {
   console.log(`verified-model-gateway CLI
@@ -24,6 +25,7 @@ Usage:
   node src/cli.mjs inspect <file>
   node src/cli.mjs hash <file>
   node src/cli.mjs ollama-list [--json]
+  node src/cli.mjs tptp-pull <bundle.tptp.json> --source <file-or-url> --out <dir> [--trusted-keys <keys.json>]
   node src/cli.mjs demo
   node src/cli.mjs verify-bundle <bundle.json>`);
 }
@@ -161,6 +163,22 @@ async function main() {
       }
       console.log('');
     }
+  } else if (cmd === 'tptp-pull' && arg) {
+    const args = process.argv.slice(3);
+    let source = '';
+    let outDir = './verified-models';
+    let trustedKeysPath = null;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--source') source = args[++i] || '';
+      else if (args[i] === '--out') outDir = args[++i] || outDir;
+      else if (args[i] === '--trusted-keys') trustedKeysPath = args[++i] || null;
+    }
+    if (!source) {
+      console.error('Error: --source <file-or-url> is required.');
+      process.exit(1);
+    }
+    const res = await pullVerifiedModel({ bundlePath: arg, sourcePathOrUrl: source, outDir, trustedKeysPath });
+    console.log(JSON.stringify(res, null, 2));
   } else if (cmd === 'demo') {
     runDemo();
   } else if (cmd === 'verify-bundle' && arg) {

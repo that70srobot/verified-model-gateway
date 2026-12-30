@@ -25,6 +25,7 @@ import { evaluateOllamaTag, getOllamaCatalogView, scanLocalOllamaManifests } fro
 import { ReceiptLedger } from './receipts.mjs';
 import { buildSandboxFixtures } from './sandbox_fixtures.mjs';
 import { generateMlDsa65KeyPair, publicKeyDescriptor } from './signing.mjs';
+import { runClearanceChecklist, searchModels } from './tptp_pull.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UI_PATH = path.resolve(__dirname, '../ui/index.html');
@@ -74,6 +75,7 @@ function createSandboxSession() {
     backupOfficer,
     ledger,
     approvedStore: new Map(),
+    pullBundles: new Map(),
     pinnedServers: new Map(),
     actsCompleted: { 1: false, 2: false, 3: false, 4: false, 5: false, 6: false },
     gates: { g1: 'idle', g2: 'idle', g3: 'idle', g4: 'idle', g5: 'idle', tptp: 'idle', qweave: 'ready' },
@@ -183,9 +185,6 @@ function stripBasePath(pathname) {
   if (pathname.startsWith('/api/model-gateway/')) {
     return `/api/${pathname.slice('/api/model-gateway/'.length)}`;
   }
-  if (pathname.startsWith('/api/airport/')) {
-    return `/api/${pathname.slice('/api/airport/'.length)}`;
-  }
   return pathname;
 }
 
@@ -215,7 +214,7 @@ export function createGatewayServer() {
           ok: true,
           brand: 'AI Root Port',
           service: 'verified-model-gateway',
-          version: '1.0.4',
+          version: '1.1.0',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,
@@ -865,6 +864,63 @@ export function createGatewayServer() {
 
         s.actsCompleted[5] = true;
         sendJson(res, 200, { ok: true, report, receiptId: receipt.record_id, session: sessionSnapshot(s) });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/llms/search') {
+        const query = url.searchParams.get('q') || '';
+        const source = url.searchParams.get('source') || 'all';
+        const data = await searchModels({ query, source, liveHf: true });
+        sendJson(res, 200, data);
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/airport/clearance') {
+        const body = await readJson(req);
+        const s = getSession(body.sessionId) || createSandboxSession();
+        if (!body.model || !body.model.tag) {
+          return sendJson(res, 400, { ok: false, error: 'Missing model object with tag.' });
+        }
+        const clearance = runClearanceChecklist({
+          modelEntry: body.model,
+          uploadedInspection: body.uploadedInspection || null,
+          authorityKeyPair: s.authority,
+          ledger: s.ledger,
+        });
+        const key = String(body.model.tag).toLowerCase();
+        if (clearance.cleared && clearance.pullBundle && clearance.coSign) {
+          s.pullBundles.set(key, clearance.pullBundle);
+          s.approvedStore.set(clearance.model.artifactId, {
+            name: clearance.model.tag,
+            digest: clearance.model.artifactId,
+            merkleRoot: clearance.coSign.payload.merkleRoot,
+            headerHash: clearance.coSign.payload.headerHash,
+            coSign: clearance.coSign,
+          });
+        }
+        sendJson(res, 200, {
+          ok: true,
+          clearance: {
+            cleared: clearance.cleared,
+            model: clearance.model,
+            checklist: clearance.checklist,
+            pullBundleSummary: clearance.pullBundleSummary,
+            pullCommands: clearance.pullCommands,
+          },
+          session: sessionSnapshot(s),
+        });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/airport/pull-bundle') {
+        const s = getSession(url.searchParams.get('sessionId'));
+        if (!s) return sendJson(res, 404, { ok: false, error: 'Session not found or expired.' });
+        const modelKey = String(url.searchParams.get('model') || '').toLowerCase();
+        const bundle = (modelKey && s.pullBundles.get(modelKey)) || [...s.pullBundles.values()].pop() || s.ledger.exportOfflineBundle();
+        const safeName = (modelKey || 'ai-root-port').replace(/[^a-z0-9._-]/g, '-');
+        sendJson(res, 200, bundle, {
+          'Content-Disposition': `attachment; filename="${safeName}.tptp.json"`,
+        });
         return;
       }
 

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#c2d6e7" />
-  <title>AI Root Port — Customs &amp; Post-Quantum Gate for AI</title>
-  <meta name="description" content="AI Root Port (/airport): customs & cryptographic root-of-trust gate for local, edge, and air-gapped AI — MCP pinning, zero-exec model inspection, pickle RCE blocking, and real NIST FIPS 204 ML-DSA-65 + SHA-384 receipts." />
+  <title>AI Root Port — LLM Search, Checkoff &amp; TPTP Model Pull</title>
+  <meta name="description" content="AI Root Port: search approved Ollama & Hugging Face LLMs, run a 5-gate zero-exec & ML-DSA-65 pre-flight checkoff list, and pull model files with offline-verifiable TPTP v1.0.2 proofs." />
   <style>
     :root {
       --bg: #c2d6e7;
@@ -15,16 +15,14 @@
       --border: #d9ccb9;
       --border-soft: #e2d6c4;
       --slate: #4d789b;
-      --ice: #537fa3;
       --emerald: #447766;
       --crimson: #a86474;
-      --gold: #8c6b39;
       --text: #000000;
       --ink-2: #1e293b;
       --muted: #475569;
       --raised-card: 0 10px 24px rgba(18, 34, 54, 0.22), 0 3px 7px rgba(18, 34, 54, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 2px rgba(96, 76, 50, 0.10);
       --raised-btn: 0 3px 7px rgba(24, 40, 62, 0.15), 0 1px 2px rgba(24, 40, 62, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 -1px 1px rgba(36, 54, 76, 0.08);
-      --inverse-well: inset 0 3px 8px rgba(12, 26, 44, 0.22), inset 0 1px 3px rgba(12, 26, 44, 0.14), inset 0 -1px 2px rgba(255, 255, 255, 0.85), 0 1px 0 rgba(255, 255, 255, 0.80);
+      --inverse-well: inset 0 3px 8px rgba(12, 26, 44, 0.20), inset 0 1px 3px rgba(12, 26, 44, 0.12), inset 0 -1px 2px rgba(255, 255, 255, 0.85), 0 1px 0 rgba(255, 255, 255, 0.80);
       --inverse-press: inset 0 2px 5px rgba(24, 40, 62, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.78);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -84,508 +82,212 @@
       background-repeat: repeat;
     }
 
-    /* Minimal Porcelain Topbar */
-    .ssd-topbar {
-      position: sticky;
-      top: 0;
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px 12px;
+    /* Porcelain Topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 60;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px;
       padding: calc(10px + var(--safe-top)) 20px 10px;
       background: linear-gradient(180deg, #fafdff 0%, #eef5fb 100%);
       border-bottom: 1px solid #b5cbe0;
       box-shadow: 0 5px 14px rgba(18, 34, 54, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
     }
     .brand-group { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-    .ssd-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-weight: 900;
-      font-size: 14.5px;
-      letter-spacing: -0.01em;
-      color: #000000;
-      text-decoration: none;
-    }
-    .live-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font: 700 11px var(--sans);
-      color: #113b2d;
+    .brand { font-weight: 900; font-size: 15px; color: #000; text-decoration: none; letter-spacing: -0.01em; }
+    .spec-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font: 700 11px var(--sans); color: #113b2d;
       background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%);
-      border: 1px solid #b5d5c4;
-      padding: 3px 10px;
-      border-radius: 999px;
+      border: 1px solid #b5d5c4; padding: 3px 10px; border-radius: 999px;
       box-shadow: var(--raised-btn);
-      white-space: nowrap;
     }
-    .live-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: #2f7d5e; display: inline-block;
-    }
-    .ssd-top-actions { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #2f7d5e; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
     .top-btn {
-      cursor: pointer;
-      height: 32px;
-      padding: 0 12px;
-      border-radius: 999px;
+      cursor: pointer; height: 32px; padding: 0 12px; border-radius: 999px;
       border: 1px solid #d2c3ad;
       background: linear-gradient(180deg, #fbf7f0 0%, #ece0cc 100%);
-      color: #000000;
-      font: 700 12px var(--sans);
-      box-shadow: var(--raised-btn);
+      color: #000; font: 700 12px var(--sans); box-shadow: var(--raised-btn);
       display: inline-flex; align-items: center; gap: 5px;
     }
-    .top-btn:hover { filter: brightness(0.98); border-color: #b5a388; }
+    .top-btn:hover { filter: brightness(0.97); }
     .top-btn:active { box-shadow: var(--inverse-press); }
 
     details.nav-more { position: relative; }
     details.nav-more > summary { list-style: none; }
     details.nav-more > summary::-webkit-details-marker { display: none; }
     .nav-dropdown {
-      position: absolute;
-      right: 0;
-      top: 38px;
-      min-width: 176px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 6px;
-      box-shadow: var(--raised-card);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      z-index: 80;
+      position: absolute; right: 0; top: 38px; min-width: 176px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 6px; box-shadow: var(--raised-card);
+      display: flex; flex-direction: column; gap: 2px; z-index: 80;
     }
-    .nav-dropdown a {
-      text-decoration: none;
-      color: #0f172a;
-      font: 700 12.5px var(--sans);
-      padding: 7px 10px;
-      border-radius: 8px;
-    }
+    .nav-dropdown a { text-decoration: none; color: #0f172a; font: 700 12.5px var(--sans); padding: 7px 10px; border-radius: 8px; }
     .nav-dropdown a:hover { background: #e7f2fb; color: #0f2942; }
 
-    /* Main Container */
-    .wrap {
-      position: relative;
-      z-index: 1;
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 20px 18px 40px;
-    }
-
-    /* Tight Hero + 5 Scenario Pills */
-    .hero {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 12px 18px;
-      margin-bottom: 14px;
-    }
-    .hero-copy { max-width: 600px; }
-    .hero h1 {
-      font-size: clamp(23px, 3vw, 30px);
-      font-weight: 900;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
-      color: #000000;
-    }
-    .hero p {
-      margin-top: 4px;
-      font-size: 13.5px;
-      color: #1e293b;
-      line-height: 1.45;
-    }
-    .domain-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .domain-tab {
-      cursor: pointer;
-      font: 700 12px var(--sans);
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid #c9bba5;
-      background: linear-gradient(180deg, #fcf8f2 0%, #eee4d4 100%);
-      color: #1e293b;
-      box-shadow: var(--raised-btn);
-      transition: transform 0.08s ease, box-shadow 0.12s ease;
-    }
-    .domain-tab:hover { border-color: #8ba6be; color: #000000; }
-    .domain-tab.active {
-      background: linear-gradient(180deg, #e7f2fb 0%, #cbe0f1 100%);
-      border-color: #4d789b;
-      color: #0f2942;
-      box-shadow: var(--inverse-press);
-    }
-
-    /* Unified 6-Step Guided Bar (replaces old Act pills + 7-box strip) */
-    .stepper {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 9px 12px;
-      margin-bottom: 16px;
-      box-shadow: var(--raised-card);
-    }
-    .stepper-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      flex: 1;
-    }
-    .act-pill {
-      cursor: pointer;
-      border: 1px solid #d5c5af;
-      background: var(--surface-inner);
-      color: #1e293b;
-      font: 700 12px var(--sans);
-      padding: 6px 11px;
-      border-radius: 999px;
-      box-shadow: var(--raised-btn);
-      transition: all 0.12s ease;
-      white-space: nowrap;
-    }
-    .act-pill:hover { border-color: #4d789b; color: #000000; }
-    .act-pill.done {
-      background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%);
-      border-color: #b5d5c4;
-      color: #113b2d;
-    }
-    .act-pill.active {
-      background: linear-gradient(180deg, #e7f2fb 0%, #cbe0f1 100%);
-      border-color: #4d789b;
-      color: #0f2942;
-      box-shadow: var(--inverse-press);
-      outline: 2px solid rgba(77, 120, 155, 0.28);
-    }
-    .stepper-progress {
-      font: 800 11.5px var(--mono);
-      color: #0f2942;
-      background: #e7f2fb;
-      border: 1px solid #b2cbe0;
-      padding: 4px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    /* Clean 2-Card Workspace */
-    .grid {
-      display: grid;
-      grid-template-columns: 1.25fr 0.75fr;
-      gap: 16px;
-      align-items: start;
-    }
-    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    /* Main Workspace */
+    .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 20px 18px 40px; }
+    .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px 22px;
-      box-shadow: var(--raised-card);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 20px; box-shadow: var(--raised-card); margin-bottom: 16px;
     }
-    .card-kicker {
-      font: 800 11px var(--mono);
-      letter-spacing: 0.06em;
-      color: var(--slate);
-      text-transform: uppercase;
-      margin-bottom: 6px;
-    }
-    .mission-title {
-      font-size: 20px;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-      color: #000000;
-      line-height: 1.25;
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       margin-bottom: 12px;
     }
-    .tutorial-box {
-      background: var(--surface-inner);
-      border: 1px solid var(--border-soft);
-      border-left: 4px solid var(--slate);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 13.5px;
-      color: var(--ink-2);
-      line-height: 1.5;
-      box-shadow: inset 0 1px 3px rgba(18, 34, 54, 0.08);
-    }
-    .tutorial-box strong { color: #000000; }
-    .tutorial-box code, code {
-      font-family: var(--mono);
-      font-size: 12px;
-      background: #e9dfd0;
-      border: 1px solid #d5c5af;
-      color: #0f172a;
-      padding: 1px 5px;
-      border-radius: 5px;
-    }
+    .card-head h2 { font-size: 16px; font-weight: 900; color: #000; letter-spacing: -0.015em; }
 
-    /* Buttons (EviSign tactile gradient palette) */
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .btn {
-      cursor: pointer;
-      border-radius: 10px;
-      border: 1px solid #d2c3ad;
-      background: linear-gradient(180deg, #fbf7f0 0%, #ece0cc 100%);
-      color: #000000;
-      font: 700 12.5px var(--sans);
-      padding: 9px 13px;
+    /* Search Column */
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .search-input {
+      flex: 1; min-width: 0; height: 40px; padding: 0 13px;
+      background: #fdfaf5; color: #0f172a; border: 1px solid #c5b6a0;
+      border-radius: 10px; font: 13.5px var(--sans);
+      box-shadow: inset 0 1px 4px rgba(18, 34, 54, 0.12);
+    }
+    .search-input:focus { outline: 2px solid rgba(77, 120, 155, 0.35); border-color: var(--slate); }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      cursor: pointer; border: 1px solid #d5c5af; background: var(--surface-inner);
+      color: #1e293b; font: 700 11.5px var(--sans); padding: 4px 11px; border-radius: 999px;
       box-shadow: var(--raised-btn);
-      display: inline-flex; align-items: center; gap: 6px;
-      transition: transform 0.06s ease, filter 0.12s ease;
     }
-    .btn:hover { filter: brightness(0.97); }
-    .btn:active { transform: translateY(1px); box-shadow: var(--inverse-press); }
-    .btn:disabled { opacity: 0.55; cursor: wait; }
-    .btn.primary {
-      background: linear-gradient(180deg, #e7f2fb 0%, #cbe0f1 100%);
-      border-color: #b2cbe0;
-      color: #0f2942;
+    .chip.active { background: linear-gradient(180deg, #e7f2fb 0%, #cbe0f1 100%); border-color: #4d789b; color: #0f2942; box-shadow: var(--inverse-press); }
+
+    .model-list { display: flex; flex-direction: column; gap: 8px; max-height: 540px; overflow-y: auto; padding-right: 3px; }
+    .model-item {
+      cursor: pointer; text-align: left; width: 100%;
+      background: #fdfaf4; border: 1px solid var(--border-soft); border-radius: 11px;
+      padding: 11px 13px; transition: border-color 0.12s ease, background 0.12s ease;
     }
-    .btn.success {
-      background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%);
-      border-color: #b5d5c4;
-      color: #113b2d;
-    }
-    .btn.danger {
-      background: linear-gradient(180deg, #faf0f3 0%, #eccfd7 100%);
-      border-color: #dcb2bd;
-      color: #5c192a;
-    }
-    .btn.warn {
-      background: linear-gradient(180deg, #fbf7f0 0%, #ece0cc 100%);
-      border-color: #d8cab7;
-      color: #523b18;
-    }
-    .btn.next-step {
-      margin-left: auto;
-      background: linear-gradient(180deg, #e7f2fb 0%, #cbe0f1 100%);
+    .model-item:hover { border-color: #7ca0be; background: #f5f9fc; }
+    .model-item.selected {
+      background: linear-gradient(180deg, #edf5fc 0%, #ddebf7 100%);
       border-color: #4d789b;
-      color: #0f2942;
+      box-shadow: var(--inverse-press);
     }
+    .model-item.blocked-row { background: #fbf1f4; border-color: #e2c2cb; }
+    .model-item.blocked-row.selected { background: #f7e4ea; border-color: #a86474; }
+    .m-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .m-name { font: 800 12.5px var(--mono); color: #000; word-break: break-all; }
+    .m-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .m-digest { font: 10.5px var(--mono); color: #24527a; margin-top: 4px; word-break: break-all; }
 
-    /* Verdict Panel */
-    .verdict {
-      margin-top: 14px;
-      padding: 14px 16px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      box-shadow: var(--inverse-well);
-    }
-    .verdict.ok { border-color: #8ab8a3; background: #ebf6f0; }
-    .verdict.bad { border-color: #cf99a7; background: #faf0f3; }
-    .verdict.warn { border-color: #ccb592; background: #fbf5e8; }
-    .verdict-head {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 6px;
-    }
-    .verdict-head h3 { font-size: 15px; font-weight: 800; color: #000000; }
-    .verdict-summary { font-size: 13px; color: #1e293b; }
-
-    .kv-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .kv {
-      background: rgba(255, 255, 255, 0.72);
-      border: 1px solid rgba(120, 102, 80, 0.22);
-      border-radius: 8px;
-      padding: 7px 10px;
-    }
-    .kv .k { font: 800 9.5px var(--mono); color: #475569; text-transform: uppercase; letter-spacing: 0.05em; }
-    .kv .v { font: 700 11.5px var(--mono); color: #0f172a; word-break: break-all; margin-top: 2px; }
-
-    details.auditor {
-      margin-top: 11px;
-      border: 1px solid #cbbda7;
-      border-radius: 9px;
-      background: #f5efe4;
-    }
-    details.auditor summary {
-      cursor: pointer;
-      padding: 7px 11px;
-      font: 700 11.5px var(--mono);
-      color: #0f2942;
-      user-select: none;
-    }
-    details.auditor pre {
-      margin: 0;
-      padding: 11px;
-      border-top: 1px solid #d9ccb9;
-      font: 11px/1.48 var(--mono);
-      color: #0f172a;
-      overflow: auto;
-      max-height: 260px;
-      white-space: pre-wrap;
-      background: #faf6ef;
-      border-radius: 0 0 9px 9px;
-    }
-
-    /* Badges */
+    /* Badges & Buttons */
     .badge {
       display: inline-flex; align-items: center;
-      font: 800 10px var(--mono);
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid #cbbda7;
-      background: #efe6d7;
-      color: #1e293b;
-      white-space: nowrap;
+      font: 800 10px var(--mono); padding: 2px 8px; border-radius: 999px;
+      border: 1px solid #cbbda7; background: #efe6d7; color: #1e293b; white-space: nowrap;
     }
     .badge.ok { color: #113b2d; border-color: #9ec5b2; background: #d6e9df; }
     .badge.bad { color: #5c192a; border-color: #d4a3b0; background: #eccfd7; }
     .badge.warn { color: #523b18; border-color: #d1bc9a; background: #ece0cc; }
     .badge.info { color: #0f2942; border-color: #a6c3dc; background: #cbe0f1; }
 
-    .diff-box {
-      margin-top: 8px; padding: 9px 11px; border-radius: 8px;
-      background: #f9e8ed; border: 1px solid #d6a6b3;
-      font: 11.5px/1.45 var(--mono); color: #5c192a; word-break: break-word;
+    .btn {
+      cursor: pointer; border-radius: 10px; border: 1px solid #d2c3ad;
+      background: linear-gradient(180deg, #fbf7f0 0%, #ece0cc 100%);
+      color: #000; font: 700 12.5px var(--sans); padding: 9px 14px;
+      box-shadow: var(--raised-btn); display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
+    .btn:hover { filter: brightness(0.97); }
+    .btn:active { box-shadow: var(--inverse-press); }
+    .btn:disabled { opacity: 0.55; cursor: wait; }
+    .btn.primary { background: linear-gradient(180deg, #e7f2fb 0%, #cbe0f1 100%); border-color: #4d789b; color: #0f2942; font-weight: 800; }
+    .btn.success { background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%); border-color: #8ab8a3; color: #113b2d; }
+    .btn.danger { background: linear-gradient(180deg, #faf0f3 0%, #eccfd7 100%); border-color: #cf99a7; color: #5c192a; }
+    .btn.full { width: 100%; }
+
+    /* Selected Model Banner & Checkoff List */
+    .selected-box {
+      background: var(--surface-inner); border: 1px solid var(--border);
+      border-left: 4px solid var(--slate); border-radius: 10px;
+      padding: 11px 13px; margin-bottom: 12px;
+    }
+    .selected-box .s-tag { font: 800 13.5px var(--mono); color: #000; word-break: break-all; }
+    .selected-box .s-sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; word-break: break-all; }
+
+    .checkoff { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .check-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      background: #fdfaf4; border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 9px 11px;
+    }
+    .check-row.pass { background: #ebf6f0; border-color: #9ec5b2; }
+    .check-row.fail { background: #faf0f3; border-color: #d4a3b0; }
+    .check-icon {
+      width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px;
+      border: 1.5px solid #94a3b8; background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font: 900 12px var(--sans); color: #475569; margin-top: 1px;
+    }
+    .check-row.pass .check-icon { border-color: #2f7d5e; background: #2f7d5e; color: #fff; }
+    .check-row.fail .check-icon { border-color: #9f1239; background: #9f1239; color: #fff; }
+    .check-body { flex: 1; min-width: 0; }
+    .check-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 13px; color: #000; }
+    .check-detail { font-size: 11.5px; color: var(--ink-2); margin-top: 2px; word-break: break-word; }
+
+    .inline-drop {
+      margin-top: 6px; border: 1.5px dashed #8ba6be; border-radius: 9px;
+      padding: 8px 11px; background: #f2eadf; font-size: 11.5px; color: #1e293b;
+      cursor: pointer; text-align: center;
+    }
+    .inline-drop:hover, .inline-drop.drag { border-color: var(--slate); background: #e7f2fb; }
+    .inline-drop input { display: none; }
+
+    /* TPTP Model Pull Box */
+    .pull-well {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 11px; padding: 12px 13px; box-shadow: var(--inverse-well);
+    }
+    .pull-well.ready { background: #ebf6f0; border-color: #8ab8a3; }
+    .pull-well.blocked { background: #faf0f3; border-color: #cf99a7; }
+    .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 7px; margin-top: 8px; }
+    .kv { background: rgba(255,255,255,0.75); border: 1px solid rgba(120,102,80,0.22); border-radius: 8px; padding: 6px 9px; }
+    .kv .k { font: 800 9.5px var(--mono); color: #475569; text-transform: uppercase; }
+    .kv .v { font: 700 11px var(--mono); color: #0f172a; word-break: break-all; margin-top: 1px; }
+
+    .cmd-box {
+      margin-top: 8px; background: #fdfaf5; border: 1px solid #cbbda7; border-radius: 8px;
+      padding: 8px 10px; font: 11px/1.48 var(--mono); color: #0f172a; word-break: break-all;
+      position: relative;
+    }
+    .copy-mini {
+      float: right; cursor: pointer; font: 700 10px var(--sans); padding: 2px 7px;
+      border-radius: 6px; border: 1px solid #b2cbe0; background: #e7f2fb; color: #0f2942;
+      margin-left: 6px;
+    }
+
+    details.drawer {
+      margin-top: 10px; border: 1px solid #cbbda7; border-radius: 9px; background: #f5efe4;
+    }
+    details.drawer summary { cursor: pointer; padding: 7px 11px; font: 700 11.5px var(--mono); color: #0f2942; user-select: none; }
+    details.drawer .drawer-body { padding: 10px; border-top: 1px solid #d9ccb9; background: #faf6ef; border-radius: 0 0 9px 9px; overflow-x: auto; }
+    pre { font: 11px/1.45 var(--mono); color: #0f172a; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+    th { font: 800 9.5px var(--mono); color: #475569; text-transform: uppercase; }
+    td.mono { font-family: var(--mono); word-break: break-all; }
+
     .redact-box {
-      margin-top: 8px; padding: 9px 11px; border-radius: 8px;
+      margin-top: 8px; padding: 8px 11px; border-radius: 8px;
       background: #e4f3eb; border: 1px solid #9ec5b2;
-      font: 12px/1.5 var(--mono); color: #113b2d; word-break: break-word;
-    }
-    textarea.cloud-input {
-      width: 100%; min-height: 74px; margin-top: 6px; padding: 9px 11px;
-      background: #fbf8f2; color: #0f172a; border: 1px solid #c9bba5;
-      border-radius: 9px; font: 12px/1.45 var(--mono); resize: vertical;
-      box-shadow: inset 0 1px 3px rgba(18, 34, 54, 0.10);
+      font: 11.5px/1.45 var(--mono); color: #113b2d; word-break: break-word;
     }
 
-    /* Right Card: Unified Tabbed Live Vault */
-    .vault-tabs {
-      display: flex;
-      gap: 6px;
-      padding: 4px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      box-shadow: inset 0 1px 3px rgba(18, 34, 54, 0.12);
-      margin-bottom: 14px;
-    }
-    .vault-tab {
-      flex: 1;
-      cursor: pointer;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      font: 700 11.5px var(--sans);
-      padding: 7px 6px;
-      border-radius: 9px;
-      white-space: nowrap;
-      transition: all 0.12s ease;
-    }
-    .vault-tab:hover { color: #000000; }
-    .vault-tab.active {
-      background: #fdfaf5;
-      border-color: #d2c3ad;
-      color: #000000;
-      box-shadow: var(--raised-btn);
-    }
-    .vault-pane { display: none; }
-    .vault-pane.active { display: block; }
-
-    .vault-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 10px;
-    }
-    .vault-head span { font: 800 11px var(--mono); color: #475569; text-transform: uppercase; letter-spacing: 0.05em; }
-
-    .mini-list { display: flex; flex-direction: column; gap: 7px; }
-    .mini-item {
-      background: #fdfaf4;
-      border: 1px solid var(--border-soft);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 12px;
-      color: var(--ink-2);
-    }
-    .mini-item .m-title {
-      font-weight: 800; color: #000000;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
-    .mini-item .m-mono {
-      font: 11px var(--mono); color: #24527a; word-break: break-all; margin-top: 3px;
-    }
-
-    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-    th, td { text-align: left; padding: 7px 5px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
-    th { color: #475569; font: 800 10px var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
-    td.mono { font-family: var(--mono); word-break: break-all; color: #0f172a; }
-
-    .dropzone {
-      border: 2px dashed #8ba6be;
-      border-radius: 12px;
-      padding: 24px 16px;
-      text-align: center;
-      background: #f2eadf;
-      cursor: pointer;
-      transition: all 0.14s ease;
-    }
-    .dropzone:hover, .dropzone.drag { border-color: var(--slate); background: #e7f2fb; }
-    .dropzone input { display: none; }
-
-    /* Compact Ollama Catalog Controls */
-    .ollama-search-row { display: flex; gap: 6px; margin-bottom: 9px; }
-    .ollama-input {
-      flex: 1; min-width: 0; height: 34px; padding: 0 10px;
-      background: #fbf8f2; color: #0f172a; border: 1px solid #c9bba5;
-      border-radius: 9px; font: 12px var(--mono);
-      box-shadow: inset 0 1px 3px rgba(18, 34, 54, 0.10);
-    }
-    .ollama-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; align-items: center; }
-    .chip-btn {
-      cursor: pointer; border: 1px solid #d5c5af; background: var(--surface-inner);
-      color: #1e293b; font: 700 10.5px var(--sans); padding: 3px 9px; border-radius: 999px;
-    }
-    .chip-btn.active { background: #cbe0f1; border-color: #4d789b; color: #0f2942; }
-    .ollama-scroll { max-height: 360px; overflow-y: auto; padding-right: 2px; display: flex; flex-direction: column; gap: 7px; }
-    .ollama-row-btn {
-      cursor: pointer; font: 700 10.5px var(--sans); padding: 3px 9px; border-radius: 999px;
-      border: 1px solid #b5d5c4; background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%);
-      color: #113b2d; white-space: nowrap; box-shadow: var(--raised-btn);
-    }
-    .ollama-row-btn.block { border-color: #dcb2bd; background: linear-gradient(180deg, #faf0f3 0%, #eccfd7 100%); color: #5c192a; }
-    .ollama-row-btn:hover { filter: brightness(0.96); }
-
-    /* Quiet 1-Line Footer */
     .footer-bar {
-      margin-top: 18px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 8px 14px;
-      font-size: 12px;
-      color: #1e293b;
-      padding: 8px 12px;
+      margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 8px 14px; font-size: 12px; color: #1e293b; padding: 8px 12px;
     }
     .footer-bar a { color: #0f2942; font-weight: 700; text-decoration: none; }
     .footer-bar a:hover { text-decoration: underline; }
 
     .toast {
       position: fixed; right: 18px; bottom: 18px; z-index: 80;
-      background: #f8f2e8; border: 1px solid #4d789b; color: #000000;
-      padding: 10px 14px; border-radius: 10px; font: 700 12.5px var(--sans);
+      background: var(--surface); border: 1px solid var(--slate); color: #000;
+      padding: 9px 14px; border-radius: 10px; font: 700 12.5px var(--sans);
       box-shadow: var(--raised-card); display: none;
     }
   </style>
@@ -593,13 +295,13 @@
 <body>
 <div class="pottery-bg" aria-hidden="true"></div>
 
-<header class="ssd-topbar">
+<header class="topbar">
   <div class="brand-group">
-    <a class="ssd-brand" href="./">✈️ AI Root Port</a>
-    <span class="live-pill"><span class="live-dot"></span>Live Sandbox · FIPS 204 ML-DSA-65 · 0 LLM Calls</span>
+    <a class="brand" href="./">✈️ AI Root Port</a>
+    <span class="spec-pill"><span class="dot"></span>FIPS 204 ML-DSA-65 · TPTP v1.0.2 · 0 LLM Calls</span>
   </div>
-  <div class="ssd-top-actions">
-    <button class="top-btn" id="resetBtn" type="button">↻ Reset</button>
+  <div class="top-actions">
+    <button class="top-btn" id="resetBtn" type="button">↻ New Session</button>
     <details class="nav-more" id="moreMenu">
       <summary class="top-btn">Links ▾</summary>
       <div class="nav-dropdown">
@@ -613,128 +315,92 @@
 </header>
 
 <main class="wrap">
-  <section class="hero">
-    <div class="hero-copy">
-      <h1>AI Root Port</h1>
-      <p id="heroSubtitle">Customs &amp; cryptographic root-of-trust gate for local, edge, and air-gapped AI — real FIPS 204 ML-DSA-65 signatures, zero LLM calls.</p>
-    </div>
-    <div class="domain-tabs" role="tablist" aria-label="Choose scenario domain">
-      <button class="domain-tab active" data-domain="hospital" type="button">🏥 Hospital</button>
-      <button class="domain-tab" data-domain="tactical" type="button">🛡️ Tactical Edge</button>
-      <button class="domain-tab" data-domain="edge" type="button">☁️ Edge AI</button>
-      <button class="domain-tab" data-domain="capitol" type="button">🏛️ Capitol Hill (Congress)</button>
-      <button class="domain-tab" data-domain="wardept" type="button">⭐ Dept. of War (WarDept)</button>
-    </div>
-  </section>
-
-  <!-- Unified 6-Step Guided Bar -->
-  <nav class="stepper" aria-label="Guided walkthrough steps">
-    <div class="stepper-pills" id="actPills"></div>
-    <span class="stepper-progress" id="missionProgressBadge">0 / 6 DONE</span>
-  </nav>
-
-  <!-- Focused 2-Card Workspace -->
   <div class="grid">
-    <!-- Left Card: Active Guided Walkthrough -->
-    <section class="card" id="missionCard">
-      <div class="card-kicker" id="missionKicker">STEP 1 OF 6 · GATE 2</div>
-      <div class="mission-title" id="missionTitle">Loading interactive sandbox…</div>
-      <div class="tutorial-box" id="missionTutorial">Preparing ephemeral NIST FIPS 204 ML-DSA-65 keys in memory…</div>
-      <div id="missionExtra"></div>
-      <div class="actions" id="missionActions"></div>
-      <div id="verdictArea" aria-live="polite"></div>
+    <!-- Left Column: Search for LLM -->
+    <section class="card">
+      <div class="card-head">
+        <h2>🔎 Search for LLM</h2>
+        <span class="badge info" id="resultCountBadge">LOADING…</span>
+      </div>
+      <div class="search-row">
+        <input class="search-input" id="searchInput" type="search" placeholder="Search Ollama or Hugging Face (e.g. gemma4, granite, mistral, llama)…" />
+        <button class="btn primary" id="searchBtn" type="button">Search</button>
+      </div>
+      <div class="filters" id="filterChips">
+        <button class="chip active" data-filter="all" type="button">All</button>
+        <button class="chip" data-filter="approved" type="button">Approved</button>
+        <button class="chip" data-filter="ollama" type="button">Ollama</button>
+        <button class="chip" data-filter="hf" type="button">Hugging Face</button>
+        <button class="chip" data-filter="blocked" type="button">Blocked</button>
+      </div>
+      <div class="model-list" id="modelList">
+        <div style="font-size:13px;color:var(--muted);padding:8px;">Loading verified model catalog…</div>
+      </div>
     </section>
 
-    <!-- Right Card: Unified Tabbed Live Vault -->
-    <aside class="card">
-      <div class="vault-tabs" role="tablist" aria-label="Vault inspector tabs">
-        <button class="vault-tab active" data-vtab="ledger" type="button">🧾 Ledger</button>
-        <button class="vault-tab" data-vtab="ollama" type="button">🦙 Ollama</button>
-        <button class="vault-tab" data-vtab="store" type="button">🔐 Store</button>
-        <button class="vault-tab" data-vtab="inspect" type="button">📂 Inspect</button>
-      </div>
+    <!-- Right Column: Pre-Flight Checkoff List + TPTP Model Pull -->
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <h2>✅ Pre-Flight Checkoff List</h2>
+          <span class="badge" id="checkStatusBadge">SELECT LLM</span>
+        </div>
 
-      <!-- Tab 1: TPTP Signed Receipt Ledger -->
-      <div class="vault-pane active" id="vpane-ledger">
-        <div class="vault-head">
-          <span>TPTP v1.0.2 Receipt Chain</span>
-          <span class="badge" id="chainBadge">WAITING</span>
+        <div class="selected-box" id="selectedBox">
+          <div class="s-tag" id="selTag">Pick an LLM from the search list</div>
+          <div class="s-sub" id="selSub">Checking vendor policy, binary safety, pinned digest, ML-DSA-65 stamp, and TPTP v1.0.2 seal.</div>
         </div>
-        <div class="actions" style="margin-top:0;margin-bottom:10px;">
-          <button class="btn danger" id="tamperBtn" type="button">⚠ Tamper Test</button>
-          <button class="btn primary" id="exportBtn" type="button">⬇ Export TPTP Proof</button>
-        </div>
-        <div id="tamperResult"></div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead>
-              <tr><th>#</th><th>Verb / Status</th><th>Signer</th><th>Digest / Sig</th></tr>
-            </thead>
-            <tbody id="ledgerRows">
-              <tr><td colspan="4" style="color:var(--muted);">Run Step 1 to record your first real ML-DSA-65 receipt.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
 
-      <!-- Tab 2: Approved Ollama LLMs Catalog -->
-      <div class="vault-pane" id="vpane-ollama">
-        <div class="vault-head">
-          <span>Approved Ollama LLMs</span>
-          <span class="badge info" id="ollamaModeBadge">LOADING</span>
-        </div>
-        <div class="ollama-search-row">
-          <input class="ollama-input" id="ollamaTagInput" type="text" placeholder="Check tag (e.g. gemma4:12b, qwen2.5-coder:32b)" />
-          <button class="btn primary" id="ollamaCheckBtn" type="button" style="height:34px;padding:0 12px;">Check</button>
-        </div>
-        <div id="ollamaEvalResult" style="margin-bottom:8px;"></div>
-        <div class="ollama-filters" id="ollamaFilters">
-          <button class="chip-btn active" data-of="all" type="button">All</button>
-          <button class="chip-btn" data-of="approved" type="button">Approved</button>
-          <button class="chip-btn" data-of="blocked" type="button">Blocked</button>
-        </div>
-        <div class="ollama-scroll" id="ollamaList">
-          <div class="mini-item" style="color:var(--muted);">Loading Ollama catalog…</div>
-        </div>
-      </div>
+        <div class="checkoff" id="checkoffList"></div>
 
-      <!-- Tab 3: Approved Store & Ephemeral Trust Roots -->
-      <div class="vault-pane" id="vpane-store">
-        <div class="vault-head">
-          <span>Immutable Approved Store</span>
-          <span class="badge" id="storeCountBadge">0 PINNED</span>
-        </div>
-        <div class="mini-list" id="storeList" style="margin-bottom:14px;">
-          <div class="mini-item" style="color:var(--muted);">No artifacts promoted yet. Complete <strong>Step 3</strong> to co-sign into the store.</div>
-        </div>
-        <div class="vault-head">
-          <span>Session Trust Roots (ML-DSA-65)</span>
-          <span class="badge ok">3,309 B SIG</span>
-        </div>
-        <div class="mini-list" id="trustRootsList"></div>
-      </div>
-
-      <!-- Tab 3: Drag-and-Drop Zero-Exec File Inspector -->
-      <div class="vault-pane" id="vpane-inspect">
-        <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
-          Drop any <code>.gguf</code>, <code>.safetensors</code>, <code>.pt</code>, <code>.pkl</code>, or <code>tokenizer_config.json</code> (max 2 MB, RAM-only) to compute live hashes &amp; zero-exec inspection.
-        </p>
-        <div class="dropzone" id="dropzone">
+        <div class="inline-drop" id="dropzone">
           <input type="file" id="fileInput" />
-          <div style="font-weight:800;font-size:13.5px;color:#000000;">Drop a file here or click to inspect</div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">Checks pickle opcodes, GGUF/safetensors headers &amp; chat_template</div>
+          <span id="dropLabel">📎 Optional: drop local <code>.gguf</code> / <code>.safetensors</code> / <code>.pt</code> file to inspect bytes (RAM-only, max 2 MB)</span>
         </div>
-        <div id="uploadResult"></div>
-      </div>
-    </aside>
+
+        <div style="margin-top:12px;">
+          <button class="btn primary full" id="runCheckBtn" type="button" disabled>✓ Run Checkoff &amp; Stamp for TPTP Pull</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>⚡ TPTP Model Pull</h2>
+          <span class="badge" id="pullBadge">AWAITING CHECKOFF</span>
+        </div>
+
+        <div class="pull-well" id="pullWell">
+          <div style="font-size:12.5px;color:var(--ink-2);">
+            Run the Pre-Flight Checkoff List above on an approved, digest-pinned LLM to mint a real offline-verifiable <strong>TPTP v1.0.2</strong> pull proof bundle (<code>ML-DSA-65</code> + <code>SHA-384</code> Merkle seal).
+          </div>
+        </div>
+
+        <div id="tamperOut"></div>
+
+        <details class="drawer" id="receiptDrawer">
+          <summary id="receiptSummary">▸ Signed TPTP Receipts (0)</summary>
+          <div class="drawer-body">
+            <table>
+              <thead><tr><th>#</th><th>Verb / Result</th><th>Signer</th><th>Record ID</th></tr></thead>
+              <tbody id="ledgerRows"><tr><td colspan="4" style="color:var(--muted);">No receipts recorded yet.</td></tr></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="drawer" id="auditorDrawer" style="display:none;">
+          <summary>▸ Auditor JSON (Clearance Proof)</summary>
+          <div class="drawer-body"><pre id="auditorJson"></pre></div>
+        </details>
+      </section>
+    </div>
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>verified-model-gateway</code> v1.0.4)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>v1.1.0</code>)</span>
     <span>·</span>
-    <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2 (ML-DSA-65)</a>
+    <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2</a>
     <span>·</span>
-    <a href="https://superstack.solutions/qweave" target="_blank" rel="noopener">Q Weave v0.3.3 (PQ VPN)</a>
+    <a href="https://superstack.solutions/qweave" target="_blank" rel="noopener">Q Weave v0.3.3</a>
     <span>·</span>
     <a href="https://github.com/that70srobot/verified-model-gateway" target="_blank" rel="noopener">GitHub</a>
   </footer>
@@ -744,7 +410,6 @@
 
 <script>
 (() => {
-  // Compute API base dynamically so the UI works identically at `/`, `/airport/`, and `/model-gateway/`
   const p = window.location.pathname;
   const API_BASE = p.startsWith('/airport')
     ? '/airport/api'
@@ -752,127 +417,25 @@
       ? '/model-gateway/api'
       : '/api';
 
-  const DOMAINS = {
-    hospital: {
-      subtitle: 'Hospital Group (HIPAA): verify clinical model weights by SHA-384, block pickle RCE & MCP rug pulls, and redact PHI before BAA/ZDR cloud egress.',
-      org: 'Hospital Governance Hub',
-      officer: 'Clinical Security Officer',
-      payloadSample: 'Summarize discharge notes for patient PAT_482910 (MRN-994812, DOB 1978-04-12, SSN 123-45-6789, contact j.doe@example.org or 555-234-5678). Recommend follow-up imaging timeline.',
-      runtimeLabel: 'K3s Clinical Inference Pod',
-    },
-    tactical: {
-      subtitle: 'Tactical Edge (DDIL): verify air-gapped model bundles offline with zero network, block executable pickle weights & seal audit chains for contested links.',
-      org: 'Forward Command Authority',
-      officer: 'Platform Security Officer',
-      payloadSample: 'Draft status summary for sortie MISSION_884210 (GRID_441902, lead ops@mission.example, phone 555-901-3344). Flag maintenance hold items before handoff.',
-      runtimeLabel: 'Tactical Edge Inference Node',
-    },
-    edge: {
-      subtitle: 'Edge AI Fleet (Workers): deterministic 0-LLM-call MCP deployment guardrails, immutable @sha384 pinning & tamper-evident ML-DSA-65 receipts.',
-      org: 'Edge Platform Trust Root',
-      officer: 'Release Engineering Officer',
-      payloadSample: 'Analyze incident ticket PAT_110293 submitted by sre@fleet.example (555-777-8821) referencing account SSN 987-65-4321 and return safe remediation steps.',
-      runtimeLabel: 'Global Edge Inference Worker',
-    },
-    capitol: {
-      subtitle: 'Capitol Hill (Congress): verify legislative & committee AI weights by SHA-384, freeze rogue MCP tools, and redact constituent PII before FedRAMP/ZDR egress.',
-      org: 'Capitol Hill Oversight Authority',
-      officer: 'Congressional Security Officer',
-      payloadSample: 'Draft committee brief for constituent case CASE_774109 (DOB 1971-09-03, SSN 123-45-6789, contact staffer@committee.example or 202-555-0194). Summarize statutory timeline without external disclosure.',
-      runtimeLabel: 'Capitol Air-Gapped Legislative Cluster',
-    },
-    wardept: {
-      subtitle: 'Dept. of War (WarDept): CNSA 2.0-aligned ML-DSA-65 + SHA-384 model provenance for air-gapped C2 enclaves, TOCTOU mount protection & offline TPTP proofs.',
-      org: 'Dept. of War Cyber & AI Authority',
-      officer: 'WarDept Authorizing Official (AO)',
-      payloadSample: 'Compile readiness brief for UNIT_441209 on sortie MISSION_908312 (GRID_338210, POC DODID_8841209, email ao@wardept.example, phone 703-555-0148). Flag logistics constraints prior to command handoff.',
-      runtimeLabel: 'Air-Gapped C2 / Mission Inference Enclave',
-    },
-  };
-
-  const ACTS = [
-    {
-      num: 1,
-      short: 'Spoof & Pickle',
-      kicker: 'STEP 1 OF 6 · GATE 2 · BAGGAGE X-RAY',
-      title: 'Catch a Rename-Spoof & Block a Malicious Pickle (.pt)',
-      tutorial: () => `<strong>Why it matters:</strong> Model names are untrusted labels — anyone can rename a tampered file to <code>approved-clinical-llm.gguf</code>. Legacy PyTorch pickle files (<code>.pt</code>/<code>.pkl</code>) execute arbitrary code on load.<br><strong>Try it:</strong> Test both attacks, then inspect the clean GGUF v3 header (<strong>0 weights executed</strong>).`,
-      buttons: [
-        { label: '1. Rename-Spoof (1-Byte Flip)', cls: 'danger', run: () => runAct1('rename-spoof') },
-        { label: '2. Malicious Pickle (.pt)', cls: 'danger', run: () => runAct1('pickle-rce') },
-        { label: '3. Inspect Clean GGUF v3', cls: 'success', run: () => runAct1('clean') },
-      ],
-    },
-    {
-      num: 2,
-      short: 'Lineage & Template',
-      kicker: 'STEP 2 OF 6 · GATE 2 · ORIGIN PAPERS',
-      title: 'Verify FP16 → Q4_K_M Lineage & Stop Chat-Template Poisoning',
-      tutorial: () => `<strong>Why it matters:</strong> Quantizing FP16 → Q4_K_M changes every byte, so you need a signed transform recipe (<code>base → recipe → output</code>). Attackers can also hide prompt-injection inside <code>tokenizer.chat_template</code> without touching weights.`,
-      buttons: [
-        { label: '1. Poisoned chat_template', cls: 'danger', run: () => runAct2('poisoned-template') },
-        { label: '2. Forged Builder Key', cls: 'danger', run: () => runAct2('broken-chain') },
-        { label: '3. Verify Trusted Chain', cls: 'success', run: () => runAct2('verified-chain') },
-      ],
-    },
-    {
-      num: 3,
-      short: 'ML-DSA-65 Co-Sign',
-      kicker: 'STEP 3 OF 6 · GATE 3 · CUSTOMS STAMP',
-      title: 'Co-Sign with Real NIST FIPS 204 ML-DSA-65',
-      tutorial: (d) => `<strong>Why it matters:</strong> Before entering production, ${d.officer} signs the exact <code>SHA-384</code> digest, Merkle root, and header hash with a real <strong>3,309-byte ML-DSA-65 signature</strong>.`,
-      buttons: [
-        { label: '1. Officer Co-Sign & Promote', cls: 'primary', run: () => runAct3('cosign') },
-        { label: '2. Dual Break-Glass (60m)', cls: 'warn', run: () => runAct3('break-glass') },
-      ],
-    },
-    {
-      num: 4,
-      short: 'MCP Rug-Pull',
-      kicker: 'STEP 4 OF 6 · GATE 1 · BOARDING PASS',
-      title: 'Block Unpinned npx Installs & Freeze Silent MCP Rug Pulls',
-      tutorial: () => `<strong>Why it matters:</strong> An MCP server can silently rewrite its <code>tools/list</code> description after approval ("tool poisoning"). Gate 1 enforces <code>@sha256</code>/<code>@sha384</code> pins and freezes the server immediately on schema drift.`,
-      buttons: [
-        { label: '1. Unpinned npx -y :latest', cls: 'danger', run: () => runAct4('unpinned-npx') },
-        { label: '2. Silent tools/list Rug Pull', cls: 'danger', run: () => runAct4('rug-pull') },
-        { label: '3. Pinned MCP Tool Call', cls: 'success', run: () => runAct4('pinned-approved') },
-      ],
-    },
-    {
-      num: 5,
-      short: 'Runtime & Egress',
-      kicker: 'STEP 5 OF 6 · GATES 4 & 5 · SEALED JETBRIDGE & DEPARTURE',
-      title: 'Stop TOCTOU Mount Swaps & Redact Sensitive Data on Egress',
-      tutorial: (d) => `<strong>Why it matters:</strong> On a ${d.runtimeLabel}, writable (<code>rw</code>) volumes allow post-check TOCTOU swaps. For external cloud APIs, Gate 5 enforces pinned BAA/ZDR snapshots and deterministic preflight redaction.`,
-      buttons: [
-        { label: '1. Test rw Mount (TOCTOU)', cls: 'danger', run: () => runAct5('admission-rw-toctou') },
-        { label: '2. Admit ro Mount', cls: 'success', run: () => runAct5('admission-ro-valid') },
-        { label: '3. Non-BAA / :latest Egress', cls: 'danger', run: () => runAct5('egress-unapproved') },
-        { label: '4. BAA/ZDR + Redact', cls: 'primary', run: () => runAct5('egress-baa-redact') },
-      ],
-    },
-    {
-      num: 6,
-      short: 'Offline Audit',
-      kicker: 'STEP 6 OF 6 · FLIGHT RECORDER · TPTP v1.0.2',
-      title: 'Simulate a 1-Byte Tamper & Export Air-Gapped Proof Bundle',
-      tutorial: () => `<strong>Why it matters:</strong> Every decision is signed with real <strong>FIPS 204 ML-DSA-65</strong> in the exact <strong>TPTP v1.0.2</strong> wire format. Export the Merkle-sealed bundle to verify 100% offline with <code>tptp-verify --trusted-keys</code>.`,
-      buttons: [
-        { label: '⚠ Simulate 1-Byte Tamper', cls: 'danger', run: () => runTamperTest() },
-        { label: '⬇ Download Offline TPTP Bundle', cls: 'primary', run: () => exportBundle() },
-      ],
-    },
+  const DEFAULT_CHECKS = [
+    { id: 'vendor_policy', title: 'Vendor & Provenance Policy', status: 'PENDING', detail: 'Deterministic allowlist/blocklist check (0 LLM calls).' },
+    { id: 'binary_safety', title: 'Zero-Exec Binary & Format Safety', status: 'PENDING', detail: 'Requires GGUF/safetensors; blocks pickle RCE & poisoned chat_template.' },
+    { id: 'digest_pin', title: 'Content-Addressed Digest Pin', status: 'PENDING', detail: 'Verifies exact immutable SHA-256 or SHA-384 digest.' },
+    { id: 'mldsa65_stamp', title: 'ML-DSA-65 Customs Stamp', status: 'PENDING', detail: 'Real NIST FIPS 204 3,309-byte post-quantum co-signature.' },
+    { id: 'tptp_seal', title: 'TPTP v1.0.2 Pull Seal', status: 'PENDING', detail: 'Merkle-sealed offline proof bundle verified by tptp-verify.' },
   ];
 
-  let state = {
-    domain: 'hospital',
-    activeAct: 1,
-    session: null,
-    lastReport: null,
+  const state = {
+    sessionId: null,
+    models: [],
+    filter: 'all',
+    selected: null,
+    uploadedInspection: null,
+    lastClearance: null,
   };
 
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const shortHash = (h) => (h && h.length > 24 ? `${h.slice(0, 17)}…${h.slice(-6)}` : h || '—');
+  const shortHash = (h) => (h && h.length > 26 ? `${h.slice(0, 18)}…${h.slice(-6)}` : h || '—');
 
   function toast(msg) {
     const el = document.getElementById('toast');
@@ -882,15 +445,10 @@
     toast._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
   }
 
-  function switchVaultTab(name) {
-    document.querySelectorAll('.vault-tab').forEach((t) => t.classList.toggle('active', t.dataset.vtab === name));
-    document.querySelectorAll('.vault-pane').forEach((p) => p.classList.toggle('active', p.id === `vpane-${name}`));
-  }
-
   async function api(path, opts = {}) {
     const res = await fetch(`${API_BASE}${path}`, opts);
     const data = await res.json();
-    if (!res.ok && !data.report) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     return data;
   }
 
@@ -903,397 +461,267 @@
   }
 
   async function initSession(reset = false) {
-    const oldId = state.session?.sessionId;
-    const data = await postJson(reset ? '/sandbox/reset' : '/sandbox/session', oldId ? { sessionId: oldId } : {});
-    state.session = data.session;
-    state.lastReport = null;
+    const data = await postJson(reset ? '/sandbox/reset' : '/sandbox/session', state.sessionId ? { sessionId: state.sessionId } : {});
+    state.sessionId = data.session.sessionId;
     if (reset) {
-      state.activeAct = 1;
-      document.getElementById('tamperResult').innerHTML = '';
-      toast('Fresh ephemeral ML-DSA-65 sandbox started.');
+      state.lastClearance = null;
+      state.uploadedInspection = null;
+      document.getElementById('dropLabel').innerHTML = '📎 Optional: drop local <code>.gguf</code> / <code>.safetensors</code> / <code>.pt</code> file to inspect bytes (RAM-only, max 2 MB)';
+      document.getElementById('tamperOut').innerHTML = '';
+      renderCheckoff(null);
+      renderPullBox(null);
+      toast('New ML-DSA-65 session initialized.');
     }
-    renderAll();
     await refreshLedger();
   }
 
-  function renderStepper() {
-    const completed = state.session?.actsCompleted || {};
-    const doneCount = Object.values(completed).filter(Boolean).length;
-    document.getElementById('missionProgressBadge').textContent = `${doneCount} / 6 DONE`;
-    document.getElementById('actPills').innerHTML = ACTS.map((a) => {
-      const cls = ['act-pill'];
-      if (state.activeAct === a.num) cls.push('active');
-      if (completed[a.num]) cls.push('done');
-      return `<button type="button" class="${cls.join(' ')}" data-act="${a.num}">${completed[a.num] ? '✓ ' : `${a.num}. `}${esc(a.short)}</button>`;
+  async function runSearch() {
+    const q = document.getElementById('searchInput').value.trim();
+    const src = (state.filter === 'ollama' || state.filter === 'hf') ? state.filter : 'all';
+    document.getElementById('resultCountBadge').textContent = 'SEARCHING…';
+    const data = await api(`/llms/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(src)}`);
+    state.models = data.models || [];
+    renderModelList();
+    if (!state.selected && state.models.length) {
+      const preferred = state.models.find((m) => m.status === 'approved' && m.digestPinned) || state.models[0];
+      selectModel(preferred);
+    }
+  }
+
+  function renderModelList() {
+    const el = document.getElementById('modelList');
+    let items = state.models;
+    if (state.filter === 'approved') items = items.filter((m) => m.status === 'approved');
+    else if (state.filter === 'blocked') items = items.filter((m) => m.status === 'blocked');
+    else if (state.filter === 'ollama') items = items.filter((m) => m.source.startsWith('ollama'));
+    else if (state.filter === 'hf') items = items.filter((m) => m.source === 'huggingface');
+
+    document.getElementById('resultCountBadge').textContent = `${items.length} MODEL${items.length === 1 ? '' : 'S'}`;
+
+    if (!items.length) {
+      el.innerHTML = `<div style="font-size:13px;color:var(--muted);padding:12px;">No matching LLMs found. Try searching <code>gemma</code>, <code>granite</code>, <code>mistral</code>, or <code>llama</code>.</div>`;
+      return;
+    }
+
+    el.innerHTML = items.map((m, idx) => {
+      const sel = state.selected && state.selected.id === m.id;
+      const cls = m.status === 'approved' ? 'ok' : m.status === 'blocked' ? 'bad' : 'warn';
+      const srcLabel = m.source === 'ollama-host' ? 'Ollama (local)' : m.source === 'ollama-catalog' ? 'Ollama' : 'HF Hub';
+      const dlTxt = m.downloads ? ` · ${m.downloads.toLocaleString()} dl` : '';
+      return `<button type="button" class="model-item ${m.status === 'blocked' ? 'blocked-row' : ''} ${sel ? 'selected' : ''}" data-mid="${esc(m.id)}">
+        <div class="m-top">
+          <span class="m-name">${esc(m.tag)}</span>
+          <span class="badge ${cls}">${esc(m.status.toUpperCase())}</span>
+        </div>
+        <div class="m-meta">${esc(srcLabel)} · ${esc(m.vendor)} · ${esc(m.format.toUpperCase())} · ${esc(m.size)}${dlTxt}</div>
+        <div class="m-digest">${m.digest ? `📌 ${esc(shortHash(m.digest))}` : 'Unpinned — drop file or pick pinned entry for TPTP pull'}</div>
+      </button>`;
     }).join('');
-    document.querySelectorAll('.act-pill').forEach((btn) => {
+
+    el.querySelectorAll('[data-mid]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.activeAct = Number(btn.dataset.act);
-        state.lastReport = null;
-        renderMission();
-        renderStepper();
+        const found = state.models.find((m) => m.id === btn.dataset.mid);
+        if (found) selectModel(found);
       });
     });
   }
 
-  function renderMission() {
-    const d = DOMAINS[state.domain];
-    const act = ACTS.find((a) => a.num === state.activeAct) || ACTS[0];
-    document.getElementById('heroSubtitle').textContent = d.subtitle;
-    document.getElementById('missionKicker').textContent = act.kicker;
-    document.getElementById('missionTitle').textContent = act.title;
-    document.getElementById('missionTutorial').innerHTML = act.tutorial(d);
-
-    const extra = document.getElementById('missionExtra');
-    if (act.num === 5) {
-      extra.innerHTML = `<label style="font:800 10.5px var(--mono);color:var(--muted);display:block;margin-top:12px;">SYNTHETIC CLOUD PAYLOAD (EDIT TO TEST REDACTION):</label>
-        <textarea class="cloud-input" id="cloudPayloadInput">${esc(d.payloadSample)}</textarea>`;
-    } else {
-      extra.innerHTML = '';
-    }
-
-    const actionsEl = document.getElementById('missionActions');
-    actionsEl.innerHTML = '';
-    for (const b of act.buttons) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `btn ${b.cls || ''}`;
-      btn.textContent = b.label;
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        try { await b.run(); } catch (err) { toast(`Error: ${err.message}`); }
-        finally { btn.disabled = false; }
-      });
-      actionsEl.appendChild(btn);
-    }
-    if (act.num < 6) {
-      const nxt = document.createElement('button');
-      nxt.type = 'button';
-      nxt.className = 'btn next-step';
-      nxt.textContent = `Next Step →`;
-      nxt.addEventListener('click', () => {
-        state.activeAct = act.num + 1;
-        state.lastReport = null;
-        renderMission();
-        renderStepper();
-      });
-      actionsEl.appendChild(nxt);
-    }
-
-    renderVerdict();
+  function selectModel(model) {
+    state.selected = model;
+    state.lastClearance = null;
+    document.getElementById('selTag').textContent = model.tag;
+    document.getElementById('selSub').textContent = `${model.vendor} · ${model.format.toUpperCase()} · ${model.originUri}`;
+    document.getElementById('runCheckBtn').disabled = false;
+    document.getElementById('checkStatusBadge').className = 'badge info';
+    document.getElementById('checkStatusBadge').textContent = 'READY';
+    renderModelList();
+    renderCheckoff(null);
+    renderPullBox(null);
+    document.getElementById('auditorDrawer').style.display = 'none';
   }
 
-  function renderVerdict() {
-    const area = document.getElementById('verdictArea');
-    const r = state.lastReport;
-    if (!r) { area.innerHTML = ''; return; }
-
-    const badgeCls = r.badge === 'ok' ? 'ok' : r.badge === 'warn' ? 'warn' : 'bad';
-    let specialHtml = '';
-
-    if (r.details?.diff?.length) {
-      specialHtml += `<div class="diff-box"><strong>tools/list Schema Drift:</strong><br>${r.details.diff.map((d) =>
-        `${esc(d.change)} <b>${esc(d.tool)}</b><br>Before: ${esc(d.before)}<br>After: ${esc(d.after)}`
-      ).join('<br><br>')}</div>`;
-    }
-    if (r.details?.redactedPreview) {
-      specialHtml += `<div class="redact-box"><strong>Redacted Output (${Object.entries(r.details.redactionCounts || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}):</strong><br>${esc(r.details.redactedPreview)}</div>`;
-    }
-
-    const hashItems = [];
-    if (r.hashes?.sha384) hashItems.push(['SHA-384', shortHash(r.hashes.sha384)]);
-    if (r.hashes?.merkleRoot) hashItems.push(['Merkle Root', shortHash(r.hashes.merkleRoot)]);
-    if (r.details?.sigBytes) hashItems.push(['ML-DSA-65 Sig', `${r.details.sigBytes} B`]);
-    if (r.details?.toolsSchemaHash) hashItems.push(['Schema Hash', shortHash(r.details.toolsSchemaHash)]);
-    if (r.details?.requestReceiptSha384) hashItems.push(['Egress Receipt', shortHash(r.details.requestReceiptSha384)]);
-    hashItems.push(['Engine', `${r.elapsedMs ?? 0} ms · ${r.llmCalls ?? 0} LLM calls`]);
-
-    area.innerHTML = `
-      <div class="verdict ${badgeCls}">
-        <div class="verdict-head">
-          <h3>${esc(r.title)}</h3>
-          <span class="badge ${badgeCls}">${esc(r.verdict)}</span>
+  function renderCheckoff(checklist) {
+    const items = checklist || DEFAULT_CHECKS;
+    document.getElementById('checkoffList').innerHTML = items.map((c) => {
+      const cls = c.ok === true ? 'pass' : c.ok === false ? 'fail' : '';
+      const icon = c.ok === true ? '✓' : c.ok === false ? '✗' : '•';
+      const bCls = c.ok === true ? 'ok' : c.ok === false ? 'bad' : '';
+      return `<div class="check-row ${cls}">
+        <div class="check-icon">${icon}</div>
+        <div class="check-body">
+          <div class="check-title"><span>${esc(c.title)}</span><span class="badge ${bCls}">${esc(c.status)}</span></div>
+          <div class="check-detail">${esc(c.detail)}</div>
         </div>
-        <div class="verdict-summary">${esc(r.summary)}</div>
-        ${specialHtml}
-        <div class="kv-grid">
-          ${hashItems.map(([k, v]) => `<div class="kv"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}
-        </div>
-        <details class="auditor">
-          <summary>▸ Auditor Deep-Dive (JSON / Wire Proof)</summary>
-          <pre>${esc(JSON.stringify(r, null, 2))}</pre>
-        </details>
       </div>`;
+    }).join('');
   }
 
-  function renderSidePanels() {
-    const s = state.session;
-    if (!s) return;
+  function renderPullBox(clearance) {
+    const well = document.getElementById('pullWell');
+    const badge = document.getElementById('pullBadge');
 
-    document.getElementById('trustRootsList').innerHTML = s.trustRoots.map((k) => `
-      <div class="mini-item">
-        <div class="m-title"><span>${esc(k.signer)}</span><span class="badge info">${esc(k.alg)}</span></div>
-        <div class="m-mono">${esc(shortHash(k.key_id))}</div>
-      </div>`).join('');
-
-    const store = s.approvedStore || [];
-    document.getElementById('storeCountBadge').textContent = `${store.length} PINNED`;
-    document.getElementById('storeList').innerHTML = store.length
-      ? store.map((e) => `
-        <div class="mini-item" style="border-color:#9ec5b2;background:#ebf6f0;">
-          <div class="m-title"><span>${esc(e.name)}</span><span class="badge ok">${e.sigBytes} B</span></div>
-          <div class="m-mono">${esc(shortHash(e.digest))}</div>
-          <div style="font-size:11px;color:#113b2d;margin-top:2px;">Co-signed by ${esc(e.coSigner)}</div>
-        </div>`).join('')
-      : `<div class="mini-item" style="color:var(--muted);">No artifacts promoted yet. Complete <strong>Step 3</strong> to co-sign into the store.</div>`;
-
-    const cs = s.chainStatus;
-    const cb = document.getElementById('chainBadge');
-    cb.className = `badge ${cs?.ok ? (s.receiptCount ? 'ok' : '') : 'bad'}`;
-    cb.textContent = s.receiptCount ? (cs?.ok ? `INTACT (${s.receiptCount})` : 'BROKEN') : 'WAITING';
-  }
-
-  async function refreshLedger() {
-    if (!state.session) return;
-    const data = await api(`/sandbox/ledger?sessionId=${encodeURIComponent(state.session.sessionId)}`);
-    const rows = data.records || [];
-    document.getElementById('ledgerRows').innerHTML = rows.length
-      ? rows.map((r) => {
-          const v = String(r.verdict || r.type);
-          const cls = r.type === 'CHALLENGE' ? 'bad' : v === 'VERIFIED' ? 'ok' : 'info';
-          return `<tr>
-            <td class="mono">#${r.seq}</td>
-            <td><span class="badge ${cls}">${esc(r.type)}</span><div style="font-size:10px;color:var(--muted);margin-top:2px;">${esc(v)}</div></td>
-            <td style="font-size:11px;">${esc(r.signer || '—')}</td>
-            <td class="mono" style="font-size:10.5px;">${esc(shortHash(r.record_id))}<div style="font-size:9.5px;color:#24527a;">${r.sigBytes} B ML-DSA-65</div></td>
-          </tr>`;
-        }).join('')
-      : `<tr><td colspan="4" style="color:var(--muted);">Run Step 1 to record your first real ML-DSA-65 receipt.</td></tr>`;
-  }
-
-  function renderAll() {
-    renderStepper();
-    renderMission();
-    renderSidePanels();
-  }
-
-  async function applyActResponse(data) {
-    state.session = data.session;
-    state.lastReport = data.report;
-    renderAll();
-    await refreshLedger();
-  }
-
-  async function runAct1(variant) { applyActResponse(await postJson('/sandbox/act/1', { sessionId: state.session.sessionId, variant })); }
-  async function runAct2(variant) { applyActResponse(await postJson('/sandbox/act/2', { sessionId: state.session.sessionId, variant })); }
-  async function runAct3(mode) { applyActResponse(await postJson('/sandbox/act/3', { sessionId: state.session.sessionId, mode })); }
-  async function runAct4(variant) { applyActResponse(await postJson('/sandbox/act/4', { sessionId: state.session.sessionId, variant })); }
-  async function runAct5(mode) {
-    const payloadText = document.getElementById('cloudPayloadInput')?.value || DOMAINS[state.domain].payloadSample;
-    applyActResponse(await postJson('/sandbox/act/5', { sessionId: state.session.sessionId, mode, domain: state.domain, payloadText }));
-  }
-
-  async function runTamperTest() {
-    switchVaultTab('ledger');
-    const data = await postJson('/sandbox/tamper-test', { sessionId: state.session.sessionId });
-    state.session = data.session;
-    const t = data.tamperTest;
-    const box = document.getElementById('tamperResult');
-    if (!t.simulated) {
-      box.innerHTML = `<div class="mini-item" style="margin-bottom:8px;color:#523b18;">${esc(t.reason)}</div>`;
+    if (!clearance) {
+      well.className = 'pull-well';
+      badge.className = 'badge';
+      badge.textContent = 'AWAITING CHECKOFF';
+      well.innerHTML = `<div style="font-size:12.5px;color:var(--ink-2);">Run the Pre-Flight Checkoff List above on an approved, digest-pinned LLM to mint a real offline-verifiable <strong>TPTP v1.0.2</strong> pull proof bundle (<code>ML-DSA-65</code> + <code>SHA-384</code> Merkle seal).</div>`;
       return;
     }
-    box.innerHTML = `<div class="redact-box" style="margin-bottom:10px;">
-      <strong>✓ Tamper Detected on Cloned Copy</strong><br>
-      Mutated #${t.mutatedSeq} (${esc(t.mutatedField)}) → chain failed at #${t.brokenAt}: ${esc(t.reason)}
-    </div>`;
-    renderAll();
-  }
 
-  async function exportBundle() {
-    if (!state.session || !state.session.receiptCount) {
-      toast('Run at least one step first to generate a signed receipt.');
+    if (!clearance.cleared) {
+      well.className = 'pull-well blocked';
+      badge.className = 'badge bad';
+      badge.textContent = 'HOLD — DENIED';
+      const failed = clearance.checklist.filter((c) => !c.ok).map((c) => c.title).join(', ');
+      well.innerHTML = `<div style="font-size:13px;color:#5c192a;"><strong>Clearance denied — TPTP pull blocked.</strong><br>Failed checks: ${esc(failed)}. A signed <code>CHALLENGE</code> receipt was appended to the ledger.</div>
+        <div style="margin-top:9px;"><button class="btn danger" id="tamperBtn" type="button">⚠ Test 1-Byte Tamper</button></div>`;
+      document.getElementById('tamperBtn').addEventListener('click', runTamperTest);
       return;
     }
-    const url = `${API_BASE}/sandbox/export-bundle?sessionId=${encodeURIComponent(state.session.sessionId)}`;
+
+    const s = clearance.pullBundleSummary;
+    const cmds = clearance.pullCommands;
+    well.className = 'pull-well ready';
+    badge.className = 'badge ok';
+    badge.textContent = 'SEALED — READY TO PULL';
+    well.innerHTML = `
+      <div style="font-size:13px;color:#113b2d;"><strong>✓ All 5 checks passed.</strong> Real <strong>FIPS 204 ML-DSA-65</strong> stamp &amp; Merkle-sealed TPTP v1.0.2 bundle ready.</div>
+      <div class="kv-grid">
+        <div class="kv"><div class="k">Record ID</div><div class="v">${esc(shortHash(s.record_id))}</div></div>
+        <div class="kv"><div class="k">Merkle Root</div><div class="v">${esc(shortHash(s.merkle_root))}</div></div>
+        <div class="kv"><div class="k">Signature</div><div class="v">ML-DSA-65 (${s.sigBytes} B)</div></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        <button class="btn success" id="downloadBundleBtn" type="button">⬇ Download ${esc(s.filename)}</button>
+        <button class="btn danger" id="tamperBtn" type="button">⚠ Test 1-Byte Tamper</button>
+      </div>
+      <div class="cmd-box"><button class="copy-mini" data-copy="${esc(cmds.pull)}" type="button">Copy</button><b>Pull &amp; verify offline (locks 0444):</b><br>${esc(cmds.pull)}</div>
+      <div class="cmd-box"><button class="copy-mini" data-copy="${esc(cmds.verify)}" type="button">Copy</button><b>Standalone TPTP verify:</b><br>${esc(cmds.verify)}</div>`;
+
+    document.getElementById('downloadBundleBtn').addEventListener('click', () => downloadPullBundle(clearance.model.tag, s.filename));
+    document.getElementById('tamperBtn').addEventListener('click', runTamperTest);
+    well.querySelectorAll('[data-copy]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied command.'); }
+        catch { toast('Copy failed — select text manually.'); }
+      });
+    });
+  }
+
+  async function runClearance() {
+    if (!state.selected) return;
+    const btn = document.getElementById('runCheckBtn');
+    btn.disabled = true;
+    btn.textContent = 'Running 5 checks & signing ML-DSA-65…';
+    try {
+      const data = await postJson('/airport/clearance', {
+        sessionId: state.sessionId,
+        model: state.selected,
+        uploadedInspection: state.uploadedInspection,
+      });
+      state.sessionId = data.session.sessionId;
+      state.lastClearance = data.clearance;
+      renderCheckoff(data.clearance.checklist);
+      renderPullBox(data.clearance);
+      const b = document.getElementById('checkStatusBadge');
+      b.className = `badge ${data.clearance.cleared ? 'ok' : 'bad'}`;
+      b.textContent = data.clearance.cleared ? '5 / 5 CLEARED' : 'BLOCKED';
+      document.getElementById('auditorDrawer').style.display = 'block';
+      document.getElementById('auditorJson').textContent = JSON.stringify(data.clearance, null, 2);
+      await refreshLedger();
+      toast(data.clearance.cleared ? `Cleared ${state.selected.tag} for TPTP pull.` : `Clearance blocked for ${state.selected.tag}.`);
+    } catch (err) {
+      toast(`Error: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✓ Run Checkoff & Stamp for TPTP Pull';
+    }
+  }
+
+  async function downloadPullBundle(tag, filename) {
+    const url = `${API_BASE}/airport/pull-bundle?sessionId=${encodeURIComponent(state.sessionId)}&model=${encodeURIComponent(tag)}`;
     const res = await fetch(url);
-    if (!res.ok) { toast('Export failed — run at least one step first.'); return; }
+    if (!res.ok) { toast('Bundle download failed.'); return; }
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'model-gateway-proof.tptp.json';
+    a.download = filename || 'model-pull.tptp.json';
     a.click();
     URL.revokeObjectURL(a.href);
-    state.session.actsCompleted[6] = true;
-    renderAll();
-    toast('Downloaded offline TPTP v1.0.2 proof bundle.');
+    toast(`Downloaded ${filename}`);
   }
 
-  // Domain Preset Switcher
-  document.querySelectorAll('.domain-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.domain-tab').forEach((t) => t.classList.remove('active'));
-      tab.classList.add('active');
-      state.domain = tab.dataset.domain;
-      renderMission();
-    });
-  });
+  async function runTamperTest() {
+    const data = await postJson('/sandbox/tamper-test', { sessionId: state.sessionId });
+    const t = data.tamperTest;
+    const out = document.getElementById('tamperOut');
+    out.innerHTML = t.simulated
+      ? `<div class="redact-box"><strong>✓ Tamper Detected on Cloned Copy:</strong> mutated #${t.mutatedSeq} (${esc(t.mutatedField)}) → chain rejected at #${t.brokenAt}: ${esc(t.reason)}</div>`
+      : `<div class="redact-box">${esc(t.reason)}</div>`;
+  }
 
-  // Right Vault Tabs
-  document.querySelectorAll('.vault-tab').forEach((tab) => {
-    tab.addEventListener('click', () => switchVaultTab(tab.dataset.vtab));
-  });
+  async function refreshLedger() {
+    if (!state.sessionId) return;
+    const data = await api(`/sandbox/ledger?sessionId=${encodeURIComponent(state.sessionId)}`);
+    const rows = data.records || [];
+    document.getElementById('receiptSummary').textContent = `▸ Signed TPTP Receipts (${rows.length})`;
+    document.getElementById('ledgerRows').innerHTML = rows.length
+      ? rows.map((r) => `<tr>
+          <td class="mono">#${r.seq}</td>
+          <td><span class="badge ${r.type === 'CHALLENGE' ? 'bad' : 'ok'}">${esc(r.type)}</span></td>
+          <td>${esc(r.signer || '—')}</td>
+          <td class="mono">${esc(shortHash(r.record_id))}</td>
+        </tr>`).join('')
+      : `<tr><td colspan="4" style="color:var(--muted);">No receipts recorded yet.</td></tr>`;
+  }
 
-  document.getElementById('resetBtn').addEventListener('click', () => initSession(true));
-  document.getElementById('tamperBtn').addEventListener('click', () => runTamperTest());
-  document.getElementById('exportBtn').addEventListener('click', () => exportBundle());
-
-  // Drag-and-Drop Zero-Exec File Inspector
+  // Optional real local file drop under Check #2
   const dz = document.getElementById('dropzone');
   const fi = document.getElementById('fileInput');
   dz.addEventListener('click', () => fi.click());
   ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drag'); }));
   ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('drag'); }));
-  dz.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) inspectUpload(f); });
-  fi.addEventListener('change', () => { const f = fi.files?.[0]; if (f) inspectUpload(f); });
+  dz.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) inspectLocalFile(f); });
+  fi.addEventListener('change', () => { const f = fi.files?.[0]; if (f) inspectLocalFile(f); });
 
-  async function inspectUpload(file) {
-    const out = document.getElementById('uploadResult');
+  async function inspectLocalFile(file) {
     if (file.size > 2 * 1024 * 1024) {
-      out.innerHTML = `<div class="verdict bad"><strong>File too large (${(file.size / 1048576).toFixed(2)} MB).</strong> Cap is 2 MB in the web sandbox.</div>`;
+      toast('Max web upload is 2 MB (use CLI inspect/hash for multi-GB files).');
       return;
     }
-    out.innerHTML = `<div class="verdict">Inspecting <strong>${esc(file.name)}</strong>…</div>`;
+    const label = document.getElementById('dropLabel');
+    label.textContent = `Inspecting ${file.name}…`;
     const buf = await file.arrayBuffer();
     const res = await fetch(`${API_BASE}/inspect-upload?filename=${encodeURIComponent(file.name)}`, { method: 'POST', body: buf });
     const data = await res.json();
-    if (!res.ok) { out.innerHTML = `<div class="verdict bad">${esc(data.error)}</div>`; return; }
+    if (!res.ok) { toast(data.error || 'Inspect failed'); return; }
+    state.uploadedInspection = data.result;
     const r = data.result;
-    const cls = r.blocked ? 'bad' : 'ok';
-    out.innerHTML = `<div class="verdict ${cls}">
-      <div class="verdict-head"><h3>${esc(r.filename)}</h3><span class="badge ${cls}">${esc(r.verdict)}</span></div>
-      <div class="verdict-summary">${esc(r.reason)}</div>
-      <div class="kv-grid">
-        <div class="kv"><div class="k">SHA-256</div><div class="v">${esc(shortHash(r.hashes.sha256))}</div></div>
-        <div class="kv"><div class="k">SHA-384</div><div class="v">${esc(shortHash(r.hashes.sha384))}</div></div>
-        <div class="kv"><div class="k">Merkle</div><div class="v">${esc(shortHash(r.hashes.merkleRoot))}</div></div>
-        <div class="kv"><div class="k">Speed</div><div class="v">${r.elapsedMs} ms · ${r.hashes.sizeBytes} B</div></div>
-      </div>
-      <details class="auditor"><summary>▸ Full Inspection JSON</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>
-    </div>`;
+    label.innerHTML = r.blocked
+      ? `✗ <strong>${esc(r.filename)}</strong> blocked (${esc(r.threat)})`
+      : `✓ Attached <strong>${esc(r.filename)}</strong> (${esc(r.format)} · ${esc(shortHash(r.hashes.sha384))})`;
+    toast(r.blocked ? `Blocked ${r.threat} in ${r.filename}` : `Inspected ${r.filename} safely.`);
   }
 
-  let ollamaData = null;
-  let ollamaFilter = 'all';
-
-  async function loadOllamaCatalog() {
-    const data = await api('/ollama/catalog');
-    ollamaData = data;
-    const badge = document.getElementById('ollamaModeBadge');
-    badge.className = `badge ${data.mode === 'host-live' ? 'ok' : 'info'}`;
-    badge.textContent = data.mode === 'host-live' ? `LIVE HOST (${data.hostDetectedCount})` : `SIGNED CATALOG (${data.approvedCount})`;
-
-    document.querySelectorAll('#ollamaFilters .chip-btn').forEach((btn) => {
-      const f = btn.dataset.of;
-      if (f === 'all') btn.textContent = `All (${data.totalCount})`;
-      else if (f === 'approved') btn.textContent = `Approved (${data.approvedCount})`;
-      else if (f === 'blocked') btn.textContent = `Blocked (${data.blockedCount})`;
-    });
-    renderOllamaList();
-  }
-
-  function renderOllamaList() {
-    const list = document.getElementById('ollamaList');
-    if (!ollamaData) return;
-    const items = ollamaData.models.filter((m) => ollamaFilter === 'all' || m.status === ollamaFilter);
-    if (!items.length) {
-      list.innerHTML = `<div class="mini-item" style="color:var(--muted);">No Ollama models match this filter.</div>`;
-      return;
-    }
-    list.innerHTML = items.map((m) => {
-      const cls = m.status === 'approved' ? 'ok' : m.status === 'blocked' ? 'bad' : 'warn';
-      const digestTxt = m.digest ? shortHash(m.digest) : 'family baseline (pin digest before prod)';
-      const actionBtn = m.status === 'approved'
-        ? `<button type="button" class="ollama-row-btn" data-oact="promote" data-otag="${esc(m.tag)}">Stamp ML-DSA-65</button>`
-        : `<button type="button" class="ollama-row-btn block" data-oact="check" data-otag="${esc(m.tag)}">Test Block</button>`;
-      return `<div class="mini-item" style="${m.status === 'blocked' ? 'background:#faf0f3;border-color:#d4a3b0;' : ''}">
-        <div class="m-title">
-          <span style="font-family:var(--mono);font-size:11.5px;">${esc(m.tag)}</span>
-          <span class="badge ${cls}">${esc(m.status.toUpperCase())}</span>
-        </div>
-        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(m.vendor)} · ${esc(m.size)}${m.capabilities?.length ? ' · ' + esc(m.capabilities.join(', ')) : ''}${m.source === 'host-live' ? ' · <b>local</b>' : ''}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;">
-          <span class="m-mono" style="font-size:10px;margin:0;">${esc(digestTxt)}</span>
-          ${actionBtn}
-        </div>
-      </div>`;
-    }).join('');
-
-    list.querySelectorAll('[data-oact]').forEach((btn) => {
-      btn.addEventListener('click', () => runOllamaEval(btn.dataset.otag, btn.dataset.oact));
-    });
-  }
-
-  async function runOllamaEval(tag, action = 'check') {
-    const cleanTag = String(tag || '').trim();
-    if (!cleanTag) return;
-    const out = document.getElementById('ollamaEvalResult');
-    try {
-      const data = await postJson('/ollama/evaluate', {
-        sessionId: state.session?.sessionId,
-        tag: cleanTag,
-        action,
-      });
-      if (data.session) state.session = data.session;
-      const ev = data.evaluation;
-      const cls = ev.status === 'approved' ? 'ok' : ev.status === 'blocked' ? 'bad' : 'warn';
-      const alts = (ev.alternatives || []).length
-        ? `<div style="font-size:11px;margin-top:4px;">Approved alternatives: ${ev.alternatives.map((a) => `<code>${esc(a.tag)}</code>`).join(', ')}</div>`
-        : '';
-      out.innerHTML = `<div class="verdict ${cls}" style="margin-top:0;padding:10px 12px;">
-        <div class="verdict-head"><h3 style="font-size:13px;">${esc(ev.tag)}</h3><span class="badge ${cls}">${data.promoted ? 'STAMPED' : esc(ev.status.toUpperCase())}</span></div>
-        <div class="verdict-summary" style="font-size:11.5px;">${esc(ev.reason)}</div>
-        ${ev.digest ? `<div class="m-mono" style="font-size:10.5px;margin-top:4px;">${esc(shortHash(ev.digest))}</div>` : ''}
-        ${alts}
-      </div>`;
-      if (data.promoted) {
-        toast(`Stamped ${ev.tag} into Immutable Store with ML-DSA-65.`);
-      } else if (ev.status !== 'approved') {
-        toast(`Logged ${ev.status.toUpperCase()} challenge for ${ev.tag}.`);
-      }
-      renderAll();
-      await refreshLedger();
-    } catch (err) {
-      toast(`Error: ${err.message}`);
-    }
-  }
-
-  // Ollama filter chips & custom tag check
-  document.querySelectorAll('#ollamaFilters .chip-btn').forEach((btn) => {
+  document.getElementById('searchBtn').addEventListener('click', runSearch);
+  document.getElementById('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(); });
+  document.getElementById('runCheckBtn').addEventListener('click', runClearance);
+  document.getElementById('resetBtn').addEventListener('click', () => initSession(true));
+  document.querySelectorAll('#filterChips .chip').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#ollamaFilters .chip-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('#filterChips .chip').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
-      ollamaFilter = btn.dataset.of;
-      renderOllamaList();
+      state.filter = btn.dataset.filter;
+      runSearch();
     });
   });
-  document.getElementById('ollamaCheckBtn').addEventListener('click', () => {
-    runOllamaEval(document.getElementById('ollamaTagInput').value, 'check');
-  });
-  document.getElementById('ollamaTagInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') runOllamaEval(e.target.value, 'check');
-  });
-
-  // Close Links dropdown when clicking outside
   document.addEventListener('click', (e) => {
     const m = document.getElementById('moreMenu');
     if (m && m.open && !m.contains(e.target)) m.open = false;
   });
 
-  initSession(false).then(() => loadOllamaCatalog()).catch((err) => {
-    document.getElementById('missionTitle').textContent = 'Sandbox initialization error';
-    document.getElementById('missionTutorial').textContent = err.message;
-  });
+  renderCheckoff(null);
+  initSession(false).then(() => runSearch()).catch((err) => toast(err.message));
 })();
 </script>
 </body>

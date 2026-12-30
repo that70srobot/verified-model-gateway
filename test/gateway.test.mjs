@@ -23,6 +23,7 @@ import { ReceiptLedger } from '../src/receipts.mjs';
 import { buildSandboxFixtures } from '../src/sandbox_fixtures.mjs';
 import { createGatewayServer } from '../src/server.mjs';
 import { generateMlDsa65KeyPair, publicKeyDescriptor } from '../src/signing.mjs';
+import { pullVerifiedModel } from '../src/tptp_pull.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TPTP_VERIFY_BIN = path.resolve(__dirname, '../../tptp-protocol/bin/tptp-verify.mjs');
@@ -353,6 +354,81 @@ describe('verified-model-gateway security suite', () => {
       })).json();
       assert.equal(blk.promoted, false);
       assert.equal(blk.evaluation.status, 'blocked');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('10. AI Root Port search, 5-gate checkoff, TPTP pull bundle & offline tptp-pull (0444)', async () => {
+    const server = createGatewayServer();
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const sRes = await (await fetch(`${base}/api/llms/search?q=gemma&source=ollama`)).json();
+      assert.equal(sRes.ok, true);
+      assert.ok(sRes.models.some((m) => m.tag === 'gemma4:26b' && m.digestPinned));
+
+      const sess = await (await fetch(`${base}/api/sandbox/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+      const sid = sess.session.sessionId;
+
+      // Blocked vendor rejected
+      const denied = await (await fetch(`${base}/api/airport/clearance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sid, model: { tag: 'qwen2.5-coder:32b', source: 'ollama-catalog', format: 'gguf' } }),
+      })).json();
+      assert.equal(denied.clearance.cleared, false);
+      assert.equal(denied.clearance.checklist[0].ok, false);
+
+      // Approved + inspected real GGUF cleared with 5/5 gates + real TPTP bundle
+      const ins = inspectArtifactBuffer(fx.approvedGguf, fx.approvedFilename);
+      const cleared = await (await fetch(`${base}/api/airport/clearance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: sid,
+          model: { tag: 'gemma4:26b', source: 'ollama-catalog', format: 'gguf', originUri: 'ollama://registry.ollama.ai/library/gemma4:26b' },
+          uploadedInspection: ins,
+        }),
+      })).json();
+      assert.equal(cleared.clearance.cleared, true);
+      assert.equal(cleared.clearance.checklist.filter((c) => c.ok).length, 5);
+
+      const bundle = await (await fetch(`${base}/api/airport/pull-bundle?sessionId=${sid}&model=gemma4:26b`)).json();
+      assert.equal(bundle.protocol, 'tptp/1.0');
+      assert.equal(bundle.seal.type, 'SEAL');
+
+      // Write bundle + keys + source GGUF and verify via real tptp-verify AND pullVerifiedModel!
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vmg-pull-'));
+      const bundlePath = path.join(tmpDir, 'gemma.tptp.json');
+      const keysPath = path.join(tmpDir, 'keys.json');
+      const srcPath = path.join(tmpDir, 'approved-clinical-llm.gguf');
+      const badSrcPath = path.join(tmpDir, 'spoofed.gguf');
+      const outDir = path.join(tmpDir, 'out');
+      fs.writeFileSync(bundlePath, JSON.stringify(bundle, null, 2));
+      fs.writeFileSync(keysPath, JSON.stringify({ keys: bundle.keys }, null, 2));
+      fs.writeFileSync(srcPath, fx.approvedGguf);
+      fs.writeFileSync(badSrcPath, fx.spoofedGguf);
+
+      try {
+        if (fs.existsSync(TPTP_VERIFY_BIN)) {
+          const tv = spawnSync(process.execPath, ['--no-warnings=ExperimentalWarning', TPTP_VERIFY_BIN, bundlePath, '--trusted-keys', keysPath, '--json'], { encoding: 'utf8' });
+          assert.equal(tv.status, 0, tv.stdout + tv.stderr);
+          assert.equal(JSON.parse(tv.stdout).status, 'SEALED');
+        }
+
+        const pulled = await pullVerifiedModel({ bundlePath, sourcePathOrUrl: srcPath, outDir, trustedKeysPath: keysPath });
+        assert.equal(pulled.ok, true);
+        assert.equal(fs.statSync(pulled.path).mode & 0o777, 0o444);
+
+        await assert.rejects(
+          () => pullVerifiedModel({ bundlePath, sourcePathOrUrl: badSrcPath, outDir, trustedKeysPath: keysPath }),
+          /Digest mismatch/,
+        );
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     } finally {
       server.close();
     }
