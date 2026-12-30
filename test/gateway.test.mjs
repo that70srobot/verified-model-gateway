@@ -18,6 +18,7 @@ import { evaluateCloudEgress, verifyRuntimeAdmission } from '../src/egress_gate.
 import { hashBuffer, resolveOciDigest } from '../src/hash_stream.mjs';
 import { inspectArtifactBuffer } from '../src/inspect_artifact.mjs';
 import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from '../src/mcp_pin.mjs';
+import { evaluateOllamaTag, getOllamaCatalogView } from '../src/ollama_catalog.mjs';
 import { ReceiptLedger } from '../src/receipts.mjs';
 import { buildSandboxFixtures } from '../src/sandbox_fixtures.mjs';
 import { createGatewayServer } from '../src/server.mjs';
@@ -307,6 +308,51 @@ describe('verified-model-gateway security suite', () => {
       const upJson = await upRes.json();
       assert.equal(upJson.result.blocked, true);
       assert.equal(upJson.result.threat, 'PICKLE_RCE');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('9. Approved Ollama catalog & HTTP evaluate/promote flow', async () => {
+    const view = getOllamaCatalogView({ includeRoot: false });
+    assert.ok(view.approvedCount >= 7);
+    assert.ok(view.blockedCount >= 2);
+    assert.equal('root' in view, false);
+
+    assert.equal(evaluateOllamaTag('gemma4:26b').status, 'approved');
+    assert.match(evaluateOllamaTag('gemma4:26b').digest, /^sha256:[a-f0-9]{64}$/);
+    const blocked = evaluateOllamaTag('qwen2.5-coder:32b');
+    assert.equal(blocked.status, 'blocked');
+    assert.ok(blocked.alternatives.length > 0);
+    assert.equal(evaluateOllamaTag('mystery-model:7b').status, 'unverified');
+
+    const server = createGatewayServer();
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const cat = await (await fetch(`${base}/api/ollama/catalog`)).json();
+      assert.equal(cat.ok, true);
+      assert.equal('root' in cat, false);
+
+      const s = await (await fetch(`${base}/api/sandbox/session`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+      const sid = s.session.sessionId;
+
+      const prom = await (await fetch(`${base}/api/ollama/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sid, tag: 'gemma4:26b', action: 'promote' }),
+      })).json();
+      assert.equal(prom.promoted, true);
+      assert.ok(prom.session.approvedStore.some((e) => e.name === 'gemma4:26b'));
+
+      const blk = await (await fetch(`${base}/api/ollama/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sid, tag: 'qwen2.5-coder:32b', action: 'check' }),
+      })).json();
+      assert.equal(blk.promoted, false);
+      assert.equal(blk.evaluation.status, 'blocked');
     } finally {
       server.close();
     }

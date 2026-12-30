@@ -544,6 +544,29 @@
     .dropzone:hover, .dropzone.drag { border-color: var(--slate); background: #e7f2fb; }
     .dropzone input { display: none; }
 
+    /* Compact Ollama Catalog Controls */
+    .ollama-search-row { display: flex; gap: 6px; margin-bottom: 9px; }
+    .ollama-input {
+      flex: 1; min-width: 0; height: 34px; padding: 0 10px;
+      background: #fbf8f2; color: #0f172a; border: 1px solid #c9bba5;
+      border-radius: 9px; font: 12px var(--mono);
+      box-shadow: inset 0 1px 3px rgba(18, 34, 54, 0.10);
+    }
+    .ollama-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; align-items: center; }
+    .chip-btn {
+      cursor: pointer; border: 1px solid #d5c5af; background: var(--surface-inner);
+      color: #1e293b; font: 700 10.5px var(--sans); padding: 3px 9px; border-radius: 999px;
+    }
+    .chip-btn.active { background: #cbe0f1; border-color: #4d789b; color: #0f2942; }
+    .ollama-scroll { max-height: 360px; overflow-y: auto; padding-right: 2px; display: flex; flex-direction: column; gap: 7px; }
+    .ollama-row-btn {
+      cursor: pointer; font: 700 10.5px var(--sans); padding: 3px 9px; border-radius: 999px;
+      border: 1px solid #b5d5c4; background: linear-gradient(180deg, #ebf6f0 0%, #d6e9df 100%);
+      color: #113b2d; white-space: nowrap; box-shadow: var(--raised-btn);
+    }
+    .ollama-row-btn.block { border-color: #dcb2bd; background: linear-gradient(180deg, #faf0f3 0%, #eccfd7 100%); color: #5c192a; }
+    .ollama-row-btn:hover { filter: brightness(0.96); }
+
     /* Quiet 1-Line Footer */
     .footer-bar {
       margin-top: 18px;
@@ -626,8 +649,9 @@
     <aside class="card">
       <div class="vault-tabs" role="tablist" aria-label="Vault inspector tabs">
         <button class="vault-tab active" data-vtab="ledger" type="button">🧾 Ledger</button>
-        <button class="vault-tab" data-vtab="store" type="button">🔐 Store &amp; Keys</button>
-        <button class="vault-tab" data-vtab="inspect" type="button">📂 Inspect File</button>
+        <button class="vault-tab" data-vtab="ollama" type="button">🦙 Ollama</button>
+        <button class="vault-tab" data-vtab="store" type="button">🔐 Store</button>
+        <button class="vault-tab" data-vtab="inspect" type="button">📂 Inspect</button>
       </div>
 
       <!-- Tab 1: TPTP Signed Receipt Ledger -->
@@ -653,7 +677,28 @@
         </div>
       </div>
 
-      <!-- Tab 2: Approved Store & Ephemeral Trust Roots -->
+      <!-- Tab 2: Approved Ollama LLMs Catalog -->
+      <div class="vault-pane" id="vpane-ollama">
+        <div class="vault-head">
+          <span>Approved Ollama LLMs</span>
+          <span class="badge info" id="ollamaModeBadge">LOADING</span>
+        </div>
+        <div class="ollama-search-row">
+          <input class="ollama-input" id="ollamaTagInput" type="text" placeholder="Check tag (e.g. gemma4:12b, qwen2.5-coder:32b)" />
+          <button class="btn primary" id="ollamaCheckBtn" type="button" style="height:34px;padding:0 12px;">Check</button>
+        </div>
+        <div id="ollamaEvalResult" style="margin-bottom:8px;"></div>
+        <div class="ollama-filters" id="ollamaFilters">
+          <button class="chip-btn active" data-of="all" type="button">All</button>
+          <button class="chip-btn" data-of="approved" type="button">Approved</button>
+          <button class="chip-btn" data-of="blocked" type="button">Blocked</button>
+        </div>
+        <div class="ollama-scroll" id="ollamaList">
+          <div class="mini-item" style="color:var(--muted);">Loading Ollama catalog…</div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Approved Store & Ephemeral Trust Roots -->
       <div class="vault-pane" id="vpane-store">
         <div class="vault-head">
           <span>Immutable Approved Store</span>
@@ -685,7 +730,7 @@
   </div>
 
   <footer class="footer-bar">
-    <span><strong>✈️ AI Root Port</strong> (<code>verified-model-gateway</code> v1.0.3)</span>
+    <span><strong>✈️ AI Root Port</strong> (<code>verified-model-gateway</code> v1.0.4)</span>
     <span>·</span>
     <a href="https://truthpipeline.com/tptp" target="_blank" rel="noopener">TPTP v1.0.2 (ML-DSA-65)</a>
     <span>·</span>
@@ -1138,13 +1183,114 @@
     </div>`;
   }
 
+  let ollamaData = null;
+  let ollamaFilter = 'all';
+
+  async function loadOllamaCatalog() {
+    const data = await api('/ollama/catalog');
+    ollamaData = data;
+    const badge = document.getElementById('ollamaModeBadge');
+    badge.className = `badge ${data.mode === 'host-live' ? 'ok' : 'info'}`;
+    badge.textContent = data.mode === 'host-live' ? `LIVE HOST (${data.hostDetectedCount})` : `SIGNED CATALOG (${data.approvedCount})`;
+
+    document.querySelectorAll('#ollamaFilters .chip-btn').forEach((btn) => {
+      const f = btn.dataset.of;
+      if (f === 'all') btn.textContent = `All (${data.totalCount})`;
+      else if (f === 'approved') btn.textContent = `Approved (${data.approvedCount})`;
+      else if (f === 'blocked') btn.textContent = `Blocked (${data.blockedCount})`;
+    });
+    renderOllamaList();
+  }
+
+  function renderOllamaList() {
+    const list = document.getElementById('ollamaList');
+    if (!ollamaData) return;
+    const items = ollamaData.models.filter((m) => ollamaFilter === 'all' || m.status === ollamaFilter);
+    if (!items.length) {
+      list.innerHTML = `<div class="mini-item" style="color:var(--muted);">No Ollama models match this filter.</div>`;
+      return;
+    }
+    list.innerHTML = items.map((m) => {
+      const cls = m.status === 'approved' ? 'ok' : m.status === 'blocked' ? 'bad' : 'warn';
+      const digestTxt = m.digest ? shortHash(m.digest) : 'family baseline (pin digest before prod)';
+      const actionBtn = m.status === 'approved'
+        ? `<button type="button" class="ollama-row-btn" data-oact="promote" data-otag="${esc(m.tag)}">Stamp ML-DSA-65</button>`
+        : `<button type="button" class="ollama-row-btn block" data-oact="check" data-otag="${esc(m.tag)}">Test Block</button>`;
+      return `<div class="mini-item" style="${m.status === 'blocked' ? 'background:#faf0f3;border-color:#d4a3b0;' : ''}">
+        <div class="m-title">
+          <span style="font-family:var(--mono);font-size:11.5px;">${esc(m.tag)}</span>
+          <span class="badge ${cls}">${esc(m.status.toUpperCase())}</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(m.vendor)} · ${esc(m.size)}${m.capabilities?.length ? ' · ' + esc(m.capabilities.join(', ')) : ''}${m.source === 'host-live' ? ' · <b>local</b>' : ''}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;">
+          <span class="m-mono" style="font-size:10px;margin:0;">${esc(digestTxt)}</span>
+          ${actionBtn}
+        </div>
+      </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-oact]').forEach((btn) => {
+      btn.addEventListener('click', () => runOllamaEval(btn.dataset.otag, btn.dataset.oact));
+    });
+  }
+
+  async function runOllamaEval(tag, action = 'check') {
+    const cleanTag = String(tag || '').trim();
+    if (!cleanTag) return;
+    const out = document.getElementById('ollamaEvalResult');
+    try {
+      const data = await postJson('/ollama/evaluate', {
+        sessionId: state.session?.sessionId,
+        tag: cleanTag,
+        action,
+      });
+      if (data.session) state.session = data.session;
+      const ev = data.evaluation;
+      const cls = ev.status === 'approved' ? 'ok' : ev.status === 'blocked' ? 'bad' : 'warn';
+      const alts = (ev.alternatives || []).length
+        ? `<div style="font-size:11px;margin-top:4px;">Approved alternatives: ${ev.alternatives.map((a) => `<code>${esc(a.tag)}</code>`).join(', ')}</div>`
+        : '';
+      out.innerHTML = `<div class="verdict ${cls}" style="margin-top:0;padding:10px 12px;">
+        <div class="verdict-head"><h3 style="font-size:13px;">${esc(ev.tag)}</h3><span class="badge ${cls}">${data.promoted ? 'STAMPED' : esc(ev.status.toUpperCase())}</span></div>
+        <div class="verdict-summary" style="font-size:11.5px;">${esc(ev.reason)}</div>
+        ${ev.digest ? `<div class="m-mono" style="font-size:10.5px;margin-top:4px;">${esc(shortHash(ev.digest))}</div>` : ''}
+        ${alts}
+      </div>`;
+      if (data.promoted) {
+        toast(`Stamped ${ev.tag} into Immutable Store with ML-DSA-65.`);
+      } else if (ev.status !== 'approved') {
+        toast(`Logged ${ev.status.toUpperCase()} challenge for ${ev.tag}.`);
+      }
+      renderAll();
+      await refreshLedger();
+    } catch (err) {
+      toast(`Error: ${err.message}`);
+    }
+  }
+
+  // Ollama filter chips & custom tag check
+  document.querySelectorAll('#ollamaFilters .chip-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#ollamaFilters .chip-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      ollamaFilter = btn.dataset.of;
+      renderOllamaList();
+    });
+  });
+  document.getElementById('ollamaCheckBtn').addEventListener('click', () => {
+    runOllamaEval(document.getElementById('ollamaTagInput').value, 'check');
+  });
+  document.getElementById('ollamaTagInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runOllamaEval(e.target.value, 'check');
+  });
+
   // Close Links dropdown when clicking outside
   document.addEventListener('click', (e) => {
     const m = document.getElementById('moreMenu');
     if (m && m.open && !m.contains(e.target)) m.open = false;
   });
 
-  initSession(false).catch((err) => {
+  initSession(false).then(() => loadOllamaCatalog()).catch((err) => {
     document.getElementById('missionTitle').textContent = 'Sandbox initialization error';
     document.getElementById('missionTutorial').textContent = err.message;
   });

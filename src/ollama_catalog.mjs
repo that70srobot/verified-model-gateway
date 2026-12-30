@@ -1,0 +1,362 @@
+/**
+ * Approved Ollama LLM catalog & read-only local manifest scanner.
+ * - Deterministic (0 LLM calls) matching by exact tag or family prefix
+ * - Reads real OCI/Ollama manifests from OLLAMA_MODELS or ~/.ollama/models/manifests
+ * - Never executes weights and never leaks host filesystem paths over HTTP
+ */
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const APPROVED_OLLAMA_CATALOG = Object.freeze([
+  {
+    tag: 'gemma4:12b',
+    vendor: 'Google',
+    family: 'gemma',
+    size: '7.7 GB',
+    capabilities: ['chat', 'vision'],
+    license: 'gemma-terms',
+    status: 'approved',
+    digest: null,
+    reason: 'Approved baseline family for local chat and edge tasks.',
+  },
+  {
+    tag: 'gemma4:26b',
+    vendor: 'Google',
+    family: 'gemma',
+    size: '16.9 GB',
+    capabilities: ['chat', 'code'],
+    license: 'gemma-terms',
+    status: 'approved',
+    digest: 'sha256:dfd98d2734212d0c128e128e5d88edac764aaa4f4af2f4c196941f2354aab8da',
+    reason: 'Approved and digest-pinned from verified local Ollama manifest.',
+  },
+  {
+    tag: 'gemma4:31b',
+    vendor: 'Google',
+    family: 'gemma',
+    size: '19.9 GB',
+    capabilities: ['chat', 'code'],
+    license: 'gemma-terms',
+    status: 'approved',
+    digest: 'sha256:280af6832eca23cb322c4dcc65edfea98a21b8f8ab07dc7553bd6f7e6e7a3313',
+    reason: 'Approved and digest-pinned from verified local Ollama manifest.',
+  },
+  {
+    tag: 'mistral-small3.2:latest',
+    vendor: 'Mistral AI',
+    family: 'mistral',
+    size: '15.2 GB',
+    capabilities: ['chat', 'code'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:41a5b0c36a28a3a0480ce2e4007d3a21e3298be70e2b9a103960581412997dca',
+    reason: 'Approved and digest-pinned from verified local Ollama manifest.',
+  },
+  {
+    tag: 'granite4:small-h',
+    vendor: 'IBM',
+    family: 'granite',
+    size: '19.5 GB',
+    capabilities: ['chat', 'code'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:23c6019f2e6fa56eb8872ecf8d9d1e4b2ebf3c087fb5275257ea07602d2a38b6',
+    reason: 'Approved and digest-pinned from verified local Ollama manifest.',
+  },
+  {
+    tag: 'granite4:latest',
+    vendor: 'IBM',
+    family: 'granite',
+    size: '2.1 GB',
+    capabilities: ['chat', 'code'],
+    license: 'apache-2.0',
+    status: 'approved',
+    digest: 'sha256:5c7ac4aead1bcf4c8da9534ed72cc632d005aeed6547f1e8662ccdfae688364e',
+    reason: 'Approved lightweight Apache-2.0 model; digest-pinned from local Ollama manifest.',
+  },
+  {
+    tag: 'command-r:35b',
+    vendor: 'Cohere',
+    family: 'command-r',
+    size: '18.7 GB',
+    capabilities: ['chat', 'rag'],
+    license: 'cc-by-nc',
+    status: 'approved',
+    digest: 'sha256:8e0609b8f0fe36530ac9966544e6cf780cfcda006fbe739eeab278aef89b3df7',
+    reason: 'Approved and digest-pinned from verified local Ollama manifest.',
+  },
+  {
+    tag: 'llama3.3:70b',
+    vendor: 'Meta',
+    family: 'llama',
+    size: '42.5 GB',
+    capabilities: ['chat', 'code'],
+    license: 'llama-community',
+    status: 'approved',
+    digest: null,
+    reason: 'Approved baseline family (pin local blob digest before production admission).',
+  },
+  {
+    tag: 'nemotron-cascade-2:latest',
+    vendor: 'NVIDIA',
+    family: 'nemotron',
+    size: '18 GB',
+    capabilities: ['chat', 'reasoning'],
+    license: 'nvidia-open-model',
+    status: 'approved',
+    digest: null,
+    reason: 'Approved baseline family (pin local blob digest before production admission).',
+  },
+  {
+    tag: 'embeddinggemma:latest',
+    vendor: 'Google',
+    family: 'embeddinggemma',
+    size: '1.3 GB',
+    capabilities: ['embedding'],
+    license: 'gemma-terms',
+    status: 'approved',
+    digest: null,
+    reason: 'Approved baseline embedding model.',
+  },
+  {
+    tag: 'qwen2.5-coder:32b',
+    vendor: 'Alibaba (Qwen)',
+    family: 'qwen',
+    size: '19.8 GB',
+    capabilities: ['chat', 'code'],
+    license: 'apache-2.0',
+    status: 'blocked',
+    digest: null,
+    reason: 'Blocked under operator provenance policy (restricted vendor family).',
+  },
+  {
+    tag: 'deepseek-r1:14b',
+    vendor: 'DeepSeek',
+    family: 'deepseek',
+    size: '9.0 GB',
+    capabilities: ['chat', 'reasoning'],
+    license: 'mit',
+    status: 'blocked',
+    digest: null,
+    reason: 'Blocked under operator provenance policy (restricted vendor family).',
+  },
+]);
+
+const FAMILY_RULES = [
+  { prefix: ['gemma', 'google/gemma'], status: 'approved', vendor: 'Google', family: 'gemma', reason: 'Matches approved Google Gemma baseline family.' },
+  { prefix: ['embeddinggemma'], status: 'approved', vendor: 'Google', family: 'embeddinggemma', reason: 'Matches approved EmbeddingGemma baseline family.' },
+  { prefix: ['llama', 'meta-llama/', 'meta/llama'], status: 'approved', vendor: 'Meta', family: 'llama', reason: 'Matches approved Meta Llama baseline family.' },
+  { prefix: ['mistral', 'mistralai/', 'mixtral'], status: 'approved', vendor: 'Mistral AI', family: 'mistral', reason: 'Matches approved Mistral AI baseline family.' },
+  { prefix: ['granite', 'ibm/granite'], status: 'approved', vendor: 'IBM', family: 'granite', reason: 'Matches approved IBM Granite baseline family.' },
+  { prefix: ['nemotron', 'nvidia/nemotron'], status: 'approved', vendor: 'NVIDIA', family: 'nemotron', reason: 'Matches approved NVIDIA Nemotron baseline family.' },
+  { prefix: ['command-r', 'cohere/command'], status: 'approved', vendor: 'Cohere', family: 'command-r', reason: 'Matches approved Cohere Command-R baseline family.' },
+  { prefix: ['qwen', 'qwq', 'alibaba/'], status: 'blocked', vendor: 'Alibaba (Qwen)', family: 'qwen', reason: 'Blocked under operator provenance policy (restricted vendor family).' },
+  { prefix: ['deepseek'], status: 'blocked', vendor: 'DeepSeek', family: 'deepseek', reason: 'Blocked under operator provenance policy (restricted vendor family).' },
+];
+
+function formatBytes(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} MB`;
+  return `${Math.round(n / 1e3)} KB`;
+}
+
+function normalizeTag(raw) {
+  return String(raw || '').trim().toLowerCase();
+}
+
+function alternativesFor(catalog) {
+  return catalog
+    .filter((e) => e.status === 'approved')
+    .slice(0, 4)
+    .map((e) => ({ tag: e.tag, vendor: e.vendor, size: e.size, digest: e.digest }));
+}
+
+export function evaluateOllamaTag(rawTag, { catalog = APPROVED_OLLAMA_CATALOG, localManifests = [] } = {}) {
+  const tag = String(rawTag || '').trim();
+  const norm = normalizeTag(tag);
+  if (!norm) {
+    return { ok: false, status: 'unverified', tag: '', digest: null, reason: 'Empty Ollama model tag.', alternatives: alternativesFor(catalog) };
+  }
+
+  const localMatch = localManifests.find((m) => normalizeTag(m.tag) === norm);
+  const exact = catalog.find((e) => normalizeTag(e.tag) === norm);
+  if (exact) {
+    const digest = localMatch?.digest || exact.digest || null;
+    const isLatestUnpinned = norm.endsWith(':latest') && !digest;
+    return {
+      ok: exact.status === 'approved',
+      status: exact.status,
+      tag: exact.tag,
+      vendor: exact.vendor,
+      family: exact.family,
+      size: localMatch?.size || exact.size,
+      license: exact.license,
+      capabilities: exact.capabilities,
+      digest,
+      source: localMatch ? 'host-live' : 'signed-catalog',
+      digestPinned: Boolean(digest),
+      warning: isLatestUnpinned ? 'Tag uses mutable :latest without a pinned digest.' : null,
+      reason: exact.reason,
+      alternatives: exact.status === 'approved' ? [] : alternativesFor(catalog),
+    };
+  }
+
+  const baseName = norm.split(':')[0];
+  const rule = FAMILY_RULES.find((r) => r.prefix.some((p) => baseName.startsWith(p) || norm.startsWith(p)));
+  if (rule) {
+    const digest = localMatch?.digest || null;
+    return {
+      ok: rule.status === 'approved',
+      status: rule.status,
+      tag,
+      vendor: rule.vendor,
+      family: rule.family,
+      size: localMatch?.size || '—',
+      capabilities: ['chat'],
+      digest,
+      source: localMatch ? 'host-live' : 'family-policy',
+      digestPinned: Boolean(digest),
+      reason: rule.reason,
+      alternatives: rule.status === 'approved' ? [] : alternativesFor(catalog),
+    };
+  }
+
+  return {
+    ok: false,
+    status: 'unverified',
+    tag,
+    vendor: 'Unknown / Custom',
+    family: baseName || 'unknown',
+    size: localMatch?.size || '—',
+    capabilities: [],
+    digest: localMatch?.digest || null,
+    source: localMatch ? 'host-live' : 'unknown',
+    digestPinned: Boolean(localMatch?.digest),
+    reason: 'Unknown Ollama model — not in approved registry. Quarantine for zero-exec inspection and ML-DSA-65 co-signing before production use.',
+    alternatives: alternativesFor(catalog),
+  };
+}
+
+function walkFiles(dir, out = [], depth = 0) {
+  if (depth > 6) return out;
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const ent of entries) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) walkFiles(full, out, depth + 1);
+    else if (ent.isFile()) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * Read-only scan of local Ollama OCI manifests (no weights read or executed).
+ */
+export function scanLocalOllamaManifests(modelsRoot = null) {
+  const root = modelsRoot || process.env.OLLAMA_MODELS || path.join(os.homedir(), '.ollama', 'models');
+  const manifestsDir = path.join(root, 'manifests');
+  if (!fs.existsSync(manifestsDir)) {
+    return { available: false, root, models: [] };
+  }
+
+  const files = walkFiles(manifestsDir).slice(0, 200);
+  const models = [];
+  for (const f of files) {
+    const rel = path.relative(manifestsDir, f).split(path.sep);
+    if (rel.length < 3) continue;
+    // Standard layout: registry.ollama.ai/library/<model>/<tag>
+    const tagPart = rel[rel.length - 1];
+    const namePart = rel[rel.length - 2];
+    const nsPart = rel.length >= 4 && rel[rel.length - 3] !== 'library' ? `${rel[rel.length - 3]}/` : '';
+    const tag = `${nsPart}${namePart}:${tagPart}`;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(f, 'utf8'));
+      const layers = Array.isArray(parsed.layers) ? parsed.layers : [];
+      const modelLayer = layers.find((l) => String(l?.mediaType || '').includes('image.model'));
+      const digest = typeof modelLayer?.digest === 'string' && /^sha256:[a-f0-9]{64}$/i.test(modelLayer.digest)
+        ? modelLayer.digest.toLowerCase()
+        : null;
+      models.push({
+        tag,
+        digest,
+        sizeBytes: Number(modelLayer?.size) || 0,
+        size: formatBytes(modelLayer?.size),
+      });
+    } catch {
+      // Skip malformed manifest files safely
+    }
+  }
+  return { available: true, root, models };
+}
+
+export function getOllamaCatalogView({ modelsRoot = null, includeRoot = false } = {}) {
+  const scan = scanLocalOllamaManifests(modelsRoot);
+  const byTag = new Map();
+
+  for (const entry of APPROVED_OLLAMA_CATALOG) {
+    const localMatch = scan.models.find((m) => normalizeTag(m.tag) === normalizeTag(entry.tag));
+    byTag.set(normalizeTag(entry.tag), {
+      tag: entry.tag,
+      vendor: entry.vendor,
+      family: entry.family,
+      size: localMatch?.size || entry.size,
+      capabilities: entry.capabilities,
+      license: entry.license,
+      status: entry.status,
+      digest: localMatch?.digest || entry.digest || null,
+      digestPinned: Boolean(localMatch?.digest || entry.digest),
+      source: localMatch ? 'host-live' : 'signed-catalog',
+      reason: entry.reason,
+    });
+  }
+
+  for (const local of scan.models) {
+    const k = normalizeTag(local.tag);
+    if (byTag.has(k)) continue;
+    const ev = evaluateOllamaTag(local.tag, { catalog: APPROVED_OLLAMA_CATALOG, localManifests: scan.models });
+    byTag.set(k, {
+      tag: local.tag,
+      vendor: ev.vendor,
+      family: ev.family,
+      size: local.size,
+      capabilities: ev.capabilities,
+      license: 'local-manifest',
+      status: ev.status,
+      digest: local.digest,
+      digestPinned: Boolean(local.digest),
+      source: 'host-live',
+      reason: ev.reason,
+    });
+  }
+
+  const order = { approved: 0, unverified: 1, blocked: 2 };
+  const models = [...byTag.values()].sort((a, b) => {
+    const oa = order[a.status] ?? 9;
+    const ob = order[b.status] ?? 9;
+    if (oa !== ob) return oa - ob;
+    return a.tag.localeCompare(b.tag);
+  });
+
+  const view = {
+    ok: true,
+    mode: scan.available ? 'host-live' : 'signed-catalog',
+    hostAvailable: scan.available,
+    hostDetectedCount: scan.models.length,
+    totalCount: models.length,
+    approvedCount: models.filter((m) => m.status === 'approved').length,
+    unverifiedCount: models.filter((m) => m.status === 'unverified').length,
+    blockedCount: models.filter((m) => m.status === 'blocked').length,
+    pinnedCount: models.filter((m) => m.digestPinned).length,
+    models,
+  };
+  if (includeRoot) view.root = scan.root;
+  return view;
+}

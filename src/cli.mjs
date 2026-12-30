@@ -13,6 +13,7 @@ import { evaluateCloudEgress, verifyRuntimeAdmission } from './egress_gate.mjs';
 import { hashFileStream, sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer, inspectArtifactFile } from './inspect_artifact.mjs';
 import { pinMcpServer, verifyMcpToolsList } from './mcp_pin.mjs';
+import { getOllamaCatalogView } from './ollama_catalog.mjs';
 import { ReceiptLedger } from './receipts.mjs';
 import { buildSandboxFixtures } from './sandbox_fixtures.mjs';
 import { generateMlDsa65KeyPair, publicKeyDescriptor, verifyTptpRecord } from './signing.mjs';
@@ -22,6 +23,7 @@ function usage() {
 Usage:
   node src/cli.mjs inspect <file>
   node src/cli.mjs hash <file>
+  node src/cli.mjs ollama-list [--json]
   node src/cli.mjs demo
   node src/cli.mjs verify-bundle <bundle.json>`);
 }
@@ -147,6 +149,18 @@ async function main() {
     console.log(JSON.stringify(inspectArtifactFile(arg), null, 2));
   } else if (cmd === 'hash' && arg) {
     console.log(JSON.stringify(await hashFileStream(arg), null, 2));
+  } else if (cmd === 'ollama-list') {
+    const view = getOllamaCatalogView({ includeRoot: true });
+    if (arg === '--json') {
+      console.log(JSON.stringify(view, null, 2));
+    } else {
+      console.log(`\nOllama Models (${view.mode}: ${view.approvedCount} approved, ${view.unverifiedCount} unverified, ${view.blockedCount} blocked)`);
+      for (const m of view.models) {
+        const d = m.digest ? `${m.digest.slice(0, 22)}…` : 'unpinned';
+        console.log(`  [${m.status.toUpperCase().padEnd(10)}] ${m.tag.padEnd(28)} ${String(m.size).padEnd(8)} ${d}  (${m.source})`);
+      }
+      console.log('');
+    }
   } else if (cmd === 'demo') {
     runDemo();
   } else if (cmd === 'verify-bundle' && arg) {

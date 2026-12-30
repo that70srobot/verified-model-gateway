@@ -21,6 +21,7 @@ import { evaluateCloudEgress, verifyRuntimeAdmission } from './egress_gate.mjs';
 import { sha384Prefixed } from './hash_stream.mjs';
 import { inspectArtifactBuffer } from './inspect_artifact.mjs';
 import { evaluateToolCall, pinMcpServer, verifyMcpToolsList } from './mcp_pin.mjs';
+import { evaluateOllamaTag, getOllamaCatalogView, scanLocalOllamaManifests } from './ollama_catalog.mjs';
 import { ReceiptLedger } from './receipts.mjs';
 import { buildSandboxFixtures } from './sandbox_fixtures.mjs';
 import { generateMlDsa65KeyPair, publicKeyDescriptor } from './signing.mjs';
@@ -214,7 +215,7 @@ export function createGatewayServer() {
           ok: true,
           brand: 'AI Root Port',
           service: 'verified-model-gateway',
-          version: '1.0.3',
+          version: '1.0.4',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,
@@ -864,6 +865,71 @@ export function createGatewayServer() {
 
         s.actsCompleted[5] = true;
         sendJson(res, 200, { ok: true, report, receiptId: receipt.record_id, session: sessionSnapshot(s) });
+        return;
+      }
+
+      if (method === 'GET' && pathname === '/api/ollama/catalog') {
+        sendJson(res, 200, getOllamaCatalogView({ includeRoot: false }));
+        return;
+      }
+
+      if (method === 'POST' && pathname === '/api/ollama/evaluate') {
+        const body = await readJson(req);
+        const tag = String(body.tag || '').trim();
+        if (!tag) return sendJson(res, 400, { ok: false, error: 'Missing Ollama model tag.' });
+        const scan = scanLocalOllamaManifests();
+        const evaluation = evaluateOllamaTag(tag, { localManifests: scan.models });
+        const s = body.sessionId ? getSession(body.sessionId) : null;
+        let promoted = false;
+        let receiptId = null;
+
+        if (s) {
+          const artifactDigest = evaluation.digest
+            ? sha384Prefixed(`ollama:${evaluation.tag}:${evaluation.digest}`)
+            : sha384Prefixed(`ollama-tag:${evaluation.tag}`);
+
+          if (body.action === 'promote' && evaluation.status === 'approved') {
+            const coSign = coSignPromotion({
+              artifactName: evaluation.tag,
+              artifactDigest,
+              merkleRoot: sha384Prefixed(`ollama-manifest:${evaluation.tag}:${evaluation.digest || 'baseline'}`),
+              headerHash: evaluation.digest || artifactDigest,
+              approverRole: 'security-officer',
+              operatorKeyPair: s.authority,
+            });
+            s.approvedStore.set(artifactDigest, {
+              name: evaluation.tag,
+              digest: artifactDigest,
+              merkleRoot: coSign.payload.merkleRoot,
+              headerHash: coSign.payload.headerHash,
+              coSign,
+            });
+            const rec = s.ledger.appendVerifyReport({
+              artifactId: artifactDigest,
+              verdict: 'VERIFIED',
+              checks: { ollama_approved: true, digest_pinned: evaluation.digestPinned, mldsa65_cosigned: true },
+              subjectKeys: ['ollama', `model:${evaluation.tag}`],
+              notes: `Approved Ollama model ${evaluation.tag} co-signed (${evaluation.digest ? evaluation.digest.slice(0, 22) + '…' : 'family baseline'}).`,
+            });
+            promoted = true;
+            receiptId = rec.record_id;
+          } else if (evaluation.status !== 'approved') {
+            const rec = s.ledger.appendChallenge({
+              artifactId: artifactDigest,
+              reasonCode: evaluation.status === 'blocked' ? 'OLLAMA_MODEL_BLOCKED' : 'OLLAMA_MODEL_UNVERIFIED',
+              details: `${evaluation.tag}: ${evaluation.reason}`,
+            });
+            receiptId = rec.record_id;
+          }
+        }
+
+        sendJson(res, 200, {
+          ok: true,
+          evaluation,
+          promoted,
+          receiptId,
+          ...(s ? { session: sessionSnapshot(s) } : {}),
+        });
         return;
       }
 

@@ -1,4 +1,4 @@
-# ✈️ AI Root Port — `verified-model-gateway` (`v1.0.3`)
+# ✈️ AI Root Port — `verified-model-gateway` (`v1.0.4`)
 
 **Customs & Cryptographic Root-of-Trust Gate for Local, Edge, and Air-Gapped AI**
 
@@ -67,6 +67,7 @@ Inspect or hash any real local model file without executing weights:
 ```bash
 node src/cli.mjs inspect ./model.gguf
 node src/cli.mjs hash ./model.safetensors
+node src/cli.mjs ollama-list
 ```
 
 ### Offline Verification (Air-Gapped Hospitals / DDIL Sites)

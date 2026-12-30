@@ -1,6 +1,6 @@
 {
   "name": "verified-model-gateway",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Cryptographic AI model origin, MCP tool-schema pinning, and post-quantum (FIPS 204 ML-DSA-65 + SHA-384) deployment gateway sandbox — wire-compatible with TPTP v1.0.2.",
   "license": "Apache-2.0",
   "type": "module",
