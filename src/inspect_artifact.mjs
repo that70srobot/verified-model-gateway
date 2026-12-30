@@ -12,7 +12,7 @@ import { hashBuffer, sha384Prefixed } from './hash_stream.mjs';
 const MAX_HEADER_BYTES = 100 * 1024 * 1024;
 const MAX_GGUF_KV = 4096;
 const MAX_GGUF_STRING = 1024 * 1024;
-const MAX_GGUF_ARRAY = 65536;
+const MAX_GGUF_ARRAY = 500_000;
 
 const PICKLE_EXT_RE = /\.(pkl|pickle|pt|pth|joblib|dill)$/i;
 const DANGEROUS_PICKLE_MODULES = [

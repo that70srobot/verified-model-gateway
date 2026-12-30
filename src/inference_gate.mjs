@@ -37,7 +37,7 @@ const ALLOWED_BACKENDS = new Set(['metal', 'cuda', 'vulkan', 'cpu', 'unknown']);
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const SHA256_PREFIXED_RE = /^sha256:([a-f0-9]{64})$/i;
 const MAX_GATEKEEPER_BUNDLES = 500;
-const MAX_HEADER_SLICE_BYTES = 4 * 1024 * 1024;
+const MAX_HEADER_SLICE_BYTES = 24 * 1024 * 1024;
 const MAX_PROXY_BODY_BYTES = 4 * 1024 * 1024;
 
 function normalizeBackend(val) {
