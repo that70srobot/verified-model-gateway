@@ -204,7 +204,7 @@ export function createGatewayServer() {
         sendJson(res, 200, {
           ok: true,
           service: 'verified-model-gateway',
-          version: '1.0.1',
+          version: '1.0.2',
           crypto: 'NIST-FIPS-204-ML-DSA-65+SHA-384',
           tptpWireCompat: 'tptp/1.0',
           llmCalls: 0,

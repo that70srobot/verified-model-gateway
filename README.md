@@ -1,4 +1,4 @@
-# Verified Model Gateway (`v1.0.1`)
+# Verified Model Gateway (`v1.0.2`)
 
 **Interactive Post-Quantum AI Model Origin & MCP Provenance Sandbox**
 
