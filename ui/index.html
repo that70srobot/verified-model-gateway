@@ -1191,6 +1191,9 @@
         runLive,
       });
       state.sessionId = data.session.sessionId;
+      if (typeof data.liveOutputText === 'string' && data.liveOutputText.length > 0) {
+        document.getElementById('infOutput').value = data.liveOutputText;
+      }
       const a = data.attestation;
       const cmds = data.cliCommands;
       infState.lastInferenceId = a.inferenceId;

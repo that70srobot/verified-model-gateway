@@ -1031,6 +1031,7 @@ export function createGatewayServer() {
         let finishReason = body.finishReason || 'stop';
         let startedAt = body.startedAt || null;
         let completedAt = body.completedAt || null;
+        let didRunLive = false;
 
         const liveUrl = process.env.LLAMA_SERVER_URL || '';
         const liveSocket = process.env.LLAMA_SERVER_SOCKET || '';
@@ -1049,6 +1050,7 @@ export function createGatewayServer() {
             bearerToken: process.env.LLAMA_API_KEY || '',
             endpointPath: '/v1/chat/completions',
             body: {
+              model: model.tag,
               messages,
               ...(params.temperature !== undefined && params.temperature !== null && params.temperature !== '' ? { temperature: Number(params.temperature) } : {}),
               ...(params.top_p !== undefined && params.top_p !== null && params.top_p !== '' ? { top_p: Number(params.top_p) } : {}),
@@ -1061,6 +1063,7 @@ export function createGatewayServer() {
           outputText = upstream.outputText;
           tokenCount = upstream.tokenCount;
           finishReason = upstream.finishReason;
+          didRunLive = true;
         }
 
         const result = attestInferenceRun({
@@ -1094,6 +1097,7 @@ export function createGatewayServer() {
         const bundleFile = `${safeSlug}-${result.inferenceId.toLowerCase()}.tptp.json`;
         sendJson(res, 201, {
           ok: true,
+          ...(didRunLive ? { liveOutputText: outputText } : {}),
           attestation: {
             inferenceId: result.inferenceId,
             createdAt: result.createdAt,
